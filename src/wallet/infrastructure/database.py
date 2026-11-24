@@ -34,9 +34,7 @@ class Database:
         cursor = self._conn.cursor()
 
         # Requesting all Users with given name
-        cursor.execute(
-            "SELECT id, username, password_hash, salt FROM User WHERE username = ?", (name,)
-        )
+        cursor.execute("SELECT id, username, password_hash, salt FROM User WHERE username = ?", (name,))
         rows = cursor.fetchall()
         user = None
         if len(rows) == 1:  # User is in Database
@@ -93,9 +91,7 @@ class Database:
         for row in cursor:
             address = Address(
                 self._crypto.decrypt(row[1], self._crypto.derive_encryption_key()).decode(),
-                Amount.from_str(
-                    self._crypto.decrypt(row[3], self._crypto.derive_encryption_key()).decode()
-                ),
+                Amount.from_str(self._crypto.decrypt(row[3], self._crypto.derive_encryption_key()).decode()),
                 datetime.fromtimestamp(row[4], UTC).astimezone(),
                 self._crypto.decrypt(row[2], self._crypto.derive_encryption_key()).decode(),
                 bool(row[5]),
@@ -116,15 +112,11 @@ class Database:
 
         for row in cursor:
             transaction = Transaction(
-                Amount.from_str(
-                    self._crypto.decrypt(row[2], self._crypto.derive_encryption_key()).decode()
-                ),
+                Amount.from_str(self._crypto.decrypt(row[2], self._crypto.derive_encryption_key()).decode()),
                 TxStatus(row[3]),
                 datetime.fromtimestamp(row[4], UTC).astimezone(),
                 id_to_address[row[6]],
-                txid=None
-                if row[1] is None
-                else self._crypto.decrypt(row[1], self._crypto.derive_encryption_key()).decode(),
+                txid=None if row[1] is None else self._crypto.decrypt(row[1], self._crypto.derive_encryption_key()).decode(),
                 id=row[0],
             )
             id_to_address[row[5]].add_transaction(transaction)
@@ -167,18 +159,14 @@ class Database:
                         (
                             None
                             if transaction.get_txid() is None
-                            else self._crypto.encrypt(
-                                txid_temp.encode(), self._crypto.derive_encryption_key()
-                            ),
+                            else self._crypto.encrypt(txid_temp.encode(), self._crypto.derive_encryption_key()),
                             self._crypto.encrypt(
                                 transaction.get_fee().to_btc().encode(),
                                 self._crypto.derive_encryption_key(),
                             ),
                             transaction.get_status().value,
                             transaction.get_created_at().timestamp(),
-                            None
-                            if transaction.get_change_address() is None
-                            else change_address_temp.get_id(),
+                            None if transaction.get_change_address() is None else change_address_temp.get_id(),
                         ),
                     )
 
@@ -197,19 +185,13 @@ class Database:
                     )
 
                     # Add all to_addresses
-                    for to_address, amount in zip(
-                        transaction.get_to_address(), transaction.get_amount(), strict=True
-                    ):
+                    for to_address, amount in zip(transaction.get_to_address(), transaction.get_amount(), strict=True):
                         cursor.execute(
                             """INSERT INTO Target_Addresses (address, amount, trans_id)
                              VALUES (?, ?, ?)""",
                             (
-                                self._crypto.encrypt(
-                                    to_address.encode(), self._crypto.derive_encryption_key()
-                                ),
-                                self._crypto.encrypt(
-                                    amount.to_btc().encode(), self._crypto.derive_encryption_key()
-                                ),
+                                self._crypto.encrypt(to_address.encode(), self._crypto.derive_encryption_key()),
+                                self._crypto.encrypt(amount.to_btc().encode(), self._crypto.derive_encryption_key()),
                                 id,
                             ),
                         )
@@ -225,9 +207,7 @@ class Database:
                         """UPDATE Transactions SET txid = ?, fee = ?, status = ?, created_at = ?,
                          change_address = ? WHERE id = ?""",
                         (
-                            self._crypto.encrypt(
-                                txid_temp.encode(), self._crypto.derive_encryption_key()
-                            ),
+                            self._crypto.encrypt(txid_temp.encode(), self._crypto.derive_encryption_key()),
                             self._crypto.encrypt(
                                 transaction.get_fee().to_btc().encode(),
                                 self._crypto.derive_encryption_key(),
@@ -273,13 +253,9 @@ class Database:
                              VALUES (?, ?, ?)""",
                             (
                                 transaction.get_id(),
+                                self._crypto.encrypt(to_address.encode(), self._crypto.derive_encryption_key()),
                                 self._crypto.encrypt(
-                                    to_address.encode(), self._crypto.derive_encryption_key()
-                                ),
-                                self._crypto.encrypt(
-                                    transaction.get_amount()[
-                                        transaction.get_to_address().index(to_address)
-                                    ]
+                                    transaction.get_amount()[transaction.get_to_address().index(to_address)]
                                     .to_btc()
                                     .encode(),
                                     self._crypto.derive_encryption_key(),
@@ -302,12 +278,8 @@ class Database:
                     """INSERT INTO Address (address, prkey, balance, updated_at, refund_address,
                      wallet) VALUES (?, ?, ?, ?, ?, ?)""",
                     (
-                        self._crypto.encrypt(
-                            address.get_address().encode(), self._crypto.derive_encryption_key()
-                        ),
-                        self._crypto.encrypt(
-                            address.get_prkey().encode(), self._crypto.derive_encryption_key()
-                        ),
+                        self._crypto.encrypt(address.get_address().encode(), self._crypto.derive_encryption_key()),
+                        self._crypto.encrypt(address.get_prkey().encode(), self._crypto.derive_encryption_key()),
                         self._crypto.encrypt(
                             address.get_balance().to_btc().encode(),
                             self._crypto.derive_encryption_key(),
@@ -326,12 +298,8 @@ class Database:
                     """UPDATE Address SET address = ?, prkey = ?, balance = ?,
                      updated_at = ?, refund_address = ?, wallet = ? WHERE id = ?""",
                     (
-                        self._crypto.encrypt(
-                            address.get_address().encode(), self._crypto.derive_encryption_key()
-                        ),
-                        self._crypto.encrypt(
-                            address.get_prkey().encode(), self._crypto.derive_encryption_key()
-                        ),
+                        self._crypto.encrypt(address.get_address().encode(), self._crypto.derive_encryption_key()),
+                        self._crypto.encrypt(address.get_prkey().encode(), self._crypto.derive_encryption_key()),
                         self._crypto.encrypt(
                             address.get_balance().to_btc().encode(),
                             self._crypto.derive_encryption_key(),
@@ -362,16 +330,10 @@ class Database:
                     """INSERT INTO Wallet (name, network, prkey, xpub, add_num, user)
                      VALUES (?, ?, ?, ?, ?, ?)""",
                     (
-                        self._crypto.encrypt(
-                            wallet.get_name().encode(), self._crypto.derive_encryption_key()
-                        ),
+                        self._crypto.encrypt(wallet.get_name().encode(), self._crypto.derive_encryption_key()),
                         wallet.get_network().value,
-                        self._crypto.encrypt(
-                            wallet.get_prkey().encode(), self._crypto.derive_encryption_key()
-                        ),
-                        self._crypto.encrypt(
-                            wallet.get_xpub().encode(), self._crypto.derive_encryption_key()
-                        ),
+                        self._crypto.encrypt(wallet.get_prkey().encode(), self._crypto.derive_encryption_key()),
+                        self._crypto.encrypt(wallet.get_xpub().encode(), self._crypto.derive_encryption_key()),
                         wallet.get_index(),
                         user.get_id(),
                     ),
@@ -386,16 +348,10 @@ class Database:
                     """UPDATE Wallet SET name = ?, network = ?, prkey = ?,
                      xpub = ?, user = ? WHERE id = ?""",
                     (
-                        self._crypto.encrypt(
-                            wallet.get_name().encode(), self._crypto.derive_encryption_key()
-                        ),
+                        self._crypto.encrypt(wallet.get_name().encode(), self._crypto.derive_encryption_key()),
                         wallet.get_network().value,
-                        self._crypto.encrypt(
-                            wallet.get_prkey().encode(), self._crypto.derive_encryption_key()
-                        ),
-                        self._crypto.encrypt(
-                            wallet.get_xpub().encode(), self._crypto.derive_encryption_key()
-                        ),
+                        self._crypto.encrypt(wallet.get_prkey().encode(), self._crypto.derive_encryption_key()),
+                        self._crypto.encrypt(wallet.get_xpub().encode(), self._crypto.derive_encryption_key()),
                         user.get_id(),
                         wallet.get_id(),
                     ),

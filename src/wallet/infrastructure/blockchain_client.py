@@ -37,9 +37,7 @@ def _network_errors() -> Iterator[None]:
     try:
         yield
     except (ServiceError, requests.RequestException, OSError) as e:
-        raise NetworkUnavailableError(
-            "Blockchain nicht erreichbar. Bitte Internetverbindung prüfen."
-        ) from e
+        raise NetworkUnavailableError("Blockchain nicht erreichbar. Bitte Internetverbindung prüfen.") from e
 
 
 class BlockchainClient:

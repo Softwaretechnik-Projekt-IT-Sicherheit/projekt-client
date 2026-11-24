@@ -84,9 +84,7 @@ def test_get_balances_empty_list() -> None:
 # Prüft die Abbildung der bitcoinlib-Dicts auf Utxo-Objekte
 def test_get_utxos_maps_to_domain(client: BlockchainClient) -> None:
     utxos = client.get_utxos([ADDR_B])
-    assert utxos == [
-        Utxo(txid="bb" * 32, output_n=2, address=ADDR_B, value=Amount(1_000), confirmations=3)
-    ]
+    assert utxos == [Utxo(txid="bb" * 32, output_n=2, address=ADDR_B, value=Amount(1_000), confirmations=3)]
 
 
 # Prüft, dass doppelte Adressen nur einmal abgefragt werden
@@ -98,9 +96,7 @@ def test_get_utxos_deduplicates_addresses(client: BlockchainClient, service: Mag
 
 # Prüft has_history für genutzte und ungenutzte Adressen
 @pytest.mark.parametrize(("txs", "expected"), [([object()], True), ([], False)])
-def test_has_history(
-    client: BlockchainClient, service: MagicMock, txs: list[object], expected: bool
-) -> None:
+def test_has_history(client: BlockchainClient, service: MagicMock, txs: list[object], expected: bool) -> None:
     service.gettransactions.return_value = txs
     assert client.has_history(ADDR_A) is expected
     service.gettransactions.assert_called_once_with(ADDR_A, limit=1)
@@ -116,9 +112,7 @@ NETWORK_ERRORS = [
 
 # Prüft, dass Netzwerkfehler bei Abfragen als NetworkUnavailableError ankommen
 @pytest.mark.parametrize("error", NETWORK_ERRORS)
-def test_query_errors_map_to_network_unavailable(
-    client: BlockchainClient, service: MagicMock, error: Exception
-) -> None:
+def test_query_errors_map_to_network_unavailable(client: BlockchainClient, service: MagicMock, error: Exception) -> None:
     service.getutxos.side_effect = error
     service.gettransactions.side_effect = error
     with pytest.raises(NetworkUnavailableError) as excinfo:
@@ -146,6 +140,4 @@ def test_default_service_uses_testnet4_and_timeout() -> None:
     with patch.object(blockchain_client, "Service") as service_cls:
         service_cls.return_value.getutxos.return_value = []
         BlockchainClient(Network.TESTNET, timeout=7).get_balances([ADDR_A])
-    service_cls.assert_called_once_with(
-        network="testnet4", timeout=7, max_errors=blockchain_client.DEFAULT_MAX_ERRORS
-    )
+    service_cls.assert_called_once_with(network="testnet4", timeout=7, max_errors=blockchain_client.DEFAULT_MAX_ERRORS)
