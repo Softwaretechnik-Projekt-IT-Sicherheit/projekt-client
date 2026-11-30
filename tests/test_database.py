@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import os
-import re
 from datetime import datetime
 
 import pytest
 
+from conftest import apply_migrations
 from wallet.domain.address import Address
 from wallet.domain.amount import Amount
 from wallet.domain.enums import Network, TxStatus
@@ -21,21 +20,8 @@ def create_database() -> Database:
     crys = CryptoService()
     crys.set_masterkey("Ich bin dumm", crys.generate_salt())
     db = Database(":memory:", crys)
-
-    cursor = db._conn.cursor()
     # create Databasestructor in memory
-    files = []
-    for i in os.scandir(f"{os.path.dirname(os.path.realpath(__file__))}/../databaseconf"):
-        files.append(i.name)
-    files = sorted(files, key=lambda w: int(re.findall(r"\d+", w)[0]))
-    for file in files:
-        with open(
-            f"{os.path.dirname(os.path.realpath(__file__))}/../databaseconf/{file}"
-        ) as sql_file:
-            sql_script = sql_file.read()
-            cursor.executescript(sql_script)
-            db._conn.commit()
-
+    apply_migrations(db._conn)
     return db
 
 
