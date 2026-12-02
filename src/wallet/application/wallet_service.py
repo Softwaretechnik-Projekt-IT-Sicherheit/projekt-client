@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from wallet.application.session import Session
 from wallet.application.transaction_validator import TransactionValidator
 from wallet.domain.address import Address
@@ -24,7 +26,44 @@ class WalletService:
         self._validator: TransactionValidator = validator
 
     def create_wallet(self, session: Session, name: str, network: Network, words: int = 12) -> tuple[Wallet, str]:
-        raise NotImplementedError
+        # 1. Nur Testnet erlaubt
+        if network is not Network.TESTNET:
+            raise ValueError("Nur Testnet erlaubt")
+
+        # 2. Nur BIP39-Wortzahlen erlaubt: 12, 15, 18, 21, 24
+        if words not in [12, 15, 18, 21, 24]:
+            raise ValueError("Nur BIP39-Wortzahlen erlaubt: 12, 15, 18, 21, 24")
+
+        # 3. Name: Leerzeichen am Rand entfernen, darf nicht leer sein,
+        #    darf beim User noch nicht existieren
+        name = name.strip()
+        if not name:
+            raise ValueError("Name darf nicht leer sein")
+        if session.user.get_wallet(name) is not None:
+            raise ValueError(f"Wallet mit Name '{name}' existiert bereits")
+
+        # 4. Seed-Phrase erzeugen und Schlüssel ableiten
+        mnemonic = self._keys.generate_mnemonic(words)
+        xpub = self._keys.derive_xpub(mnemonic, network)
+        xprv = self._keys.derive_xprv(mnemonic, network)
+
+        # 5. Wallet-Objekt anlegen
+        wallet = Wallet(name, network, xpub, xprv)
+
+        # 6. Erste Empfangsadresse (chain 0, index 0) ableiten und anhängen
+        address = Address(
+            self._keys.derive_address(xpub, 0, 0),  # die Adresse als String
+            Amount(0),  # Startguthaben
+            datetime.now(),  # Zeitpunkt der Aktualisierung
+            self._keys.derive_private_key(xprv, 0, 0),  # privater Schlüssel dieser Adresse
+            refund_address=False,
+        )
+        wallet.add_address(address)
+
+        # 7. Wallet dem User hinzufügen und speichern
+        session.user.add_wallet(wallet)
+        self._db.save_wallet(session.user)
+        return wallet, mnemonic
 
     def restore_wallet(self, session: Session, name: str, mnemonic: str, network: Network) -> Wallet:
         raise NotImplementedError
