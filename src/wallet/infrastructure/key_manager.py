@@ -1,14 +1,27 @@
 from __future__ import annotations
 
+import math
+
+from bitcoinlib.mnemonic import Mnemonic
+
 from wallet.domain import Network, Transaction, Wallet
 
 
 class KeyManager:
+    _mnemonic: Mnemonic
+
+    def __init__(self, language: str = "english"):
+        self._mnemonic = Mnemonic(language=language)
+
     def generate_mnemonic(self, words: int = 12) -> str:
-        raise NotImplementedError
+        strength = int(words * math.log2(len(self._mnemonic.wordlist())) * 32 / 33)
+        return str(self._mnemonic.generate(strength=strength))
 
     def validate_mnemonic(self, mnemonic: str) -> bool:
-        raise NotImplementedError
+        worte = mnemonic.split()
+        if len(worte) not in [12, 15, 18, 21, 24]:
+            return False
+        return all(w in self._mnemonic.wordlist() for w in worte)
 
     def derive_xpub(self, mnemonic: str, network: Network) -> str:
         raise NotImplementedError
