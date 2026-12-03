@@ -21,7 +21,13 @@ class KeyManager:
         worte = mnemonic.split()
         if len(worte) not in [12, 15, 18, 21, 24]:
             return False
-        return all(w in self._mnemonic.wordlist() for w in worte)
+        if not all(w in self._mnemonic.wordlist() for w in worte):
+            return False
+        try:
+            self._mnemonic.to_entropy(mnemonic, includes_checksum=True)
+            return True
+        except Exception:
+            return False
 
     def derive_xpub(self, mnemonic: str, network: Network) -> str:
         raise NotImplementedError
