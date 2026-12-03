@@ -1,0 +1,9 @@
+name: "CodeQL config"
+paths-ignore:
+  - tests
+  - .venv
+  - venv
+  - build
+  - dist
+  - "**/*.egg-info"
+  - "**/__pycache__"
