@@ -26,7 +26,7 @@ class KeyManager:
         try:
             self._mnemonic.to_entropy(mnemonic, includes_checksum=True)
             return True
-        except Exception:
+        except ValueError:
             return False
 
     def derive_xpub(self, mnemonic: str, network: Network) -> str:
