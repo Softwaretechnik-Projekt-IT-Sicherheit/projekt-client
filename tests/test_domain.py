@@ -85,10 +85,7 @@ def test_user_creation(create_user) -> None:
     user = create_user
 
     assert user.get_username() == "Name"
-    assert (
-        user.get_password_hash()
-        == "a20d638ea51815fb7c9617d758fc6c97d65b4da30ae0a3ea100f2ad005b19032"
-    )
+    assert user.get_password_hash() == "a20d638ea51815fb7c9617d758fc6c97d65b4da30ae0a3ea100f2ad005b19032"
     assert user.get_salt() == bytes(
         [
             0xFF,
@@ -124,10 +121,7 @@ def test_user_setters(create_user) -> None:
     assert user.get_username() == "Hallo"
 
     user.set_password_hash("09ed2884cc4a60852a5cabd468b59ae45b624cc9c8a492491a5133c2a8ef0598")
-    assert (
-        user.get_password_hash()
-        == "09ed2884cc4a60852a5cabd468b59ae45b624cc9c8a492491a5133c2a8ef0598"
-    )
+    assert user.get_password_hash() == "09ed2884cc4a60852a5cabd468b59ae45b624cc9c8a492491a5133c2a8ef0598"
 
 
 def test_wallet_creation(create_wallet) -> None:

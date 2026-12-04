@@ -29,9 +29,7 @@ def create_database() -> Database:
         files.append(i.name)
     files = sorted(files, key=lambda w: int(re.findall(r"\d+", w)[0]))
     for file in files:
-        with open(
-            f"{os.path.dirname(os.path.realpath(__file__))}/../databaseconf/{file}"
-        ) as sql_file:
+        with open(f"{os.path.dirname(os.path.realpath(__file__))}/../databaseconf/{file}") as sql_file:
             sql_script = sql_file.read()
             cursor.executescript(sql_script)
             db._conn.commit()
@@ -244,23 +242,14 @@ def test_saving_and_loading(create_database):
                                 if first_transaction.get_id() == second_transaction.get_id():
                                     counter += 1
                                     assert first_transaction._txid == second_transaction._txid
-                                    assert set(first_transaction._to_address) == set(
-                                        second_transaction._to_address
-                                    )
+                                    assert set(first_transaction._to_address) == set(second_transaction._to_address)
 
                                     for m in first_transaction.get_to_address():
                                         assert (
-                                            first_transaction._amount[
-                                                first_transaction._to_address.index(m)
-                                            ].to_btc()
-                                            == second_transaction._amount[
-                                                second_transaction._to_address.index(m)
-                                            ].to_btc()
+                                            first_transaction._amount[first_transaction._to_address.index(m)].to_btc()
+                                            == second_transaction._amount[second_transaction._to_address.index(m)].to_btc()
                                         )
-                                    assert (
-                                        first_transaction._fee.to_btc()
-                                        == second_transaction._fee.to_btc()
-                                    )
+                                    assert first_transaction._fee.to_btc() == second_transaction._fee.to_btc()
                                     if first_transaction._change_address is None:
                                         assert second_transaction._change_address is None
                                     else:
@@ -269,9 +258,6 @@ def test_saving_and_loading(create_database):
                                             == second_transaction._change_address.get_id()
                                         )
                                     assert second_transaction._status == first_transaction._status
-                                    assert (
-                                        second_transaction._created_at
-                                        == first_transaction._created_at
-                                    )
+                                    assert second_transaction._created_at == first_transaction._created_at
 
     del db
