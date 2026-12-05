@@ -6,7 +6,8 @@ from bitcoinlib.mnemonic import Mnemonic
 
 from wallet.domain import Network, Transaction, Wallet
 
-ENTROPY_FRACTION = 32 / 33 #32/33 Parts Entropy, 1/33 Parts checksum
+ENTROPY_FRACTION = 32 / 33  # 32/33 Parts Entropy, 1/33 Parts checksum
+
 
 class KeyManager:
     _mnemonic: Mnemonic
