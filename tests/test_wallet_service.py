@@ -53,9 +53,7 @@ class FakeDatabase(Database):
         pass
 
     def save_wallet(self, user: User) -> None:
-        self.saved.append(
-            {w.get_name(): [a.get_address() for a in w.get_addresses()] for w in user.get_wallets()}
-        )
+        self.saved.append({w.get_name(): [a.get_address() for a in w.get_addresses()] for w in user.get_wallets()})
 
 
 class FakeBlockchainClient(BlockchainClient):
@@ -96,9 +94,7 @@ def session() -> Session:
 
 # Neue Wallet wird mit Name, Netzwerk und abgeleiteten Schlüsseln erzeugt,
 # und die Mnemonic wird an den Aufrufer zurückgegeben
-def test_create_wallet_returns_wallet_and_mnemonic(
-    service: WalletService, session: Session
-) -> None:
+def test_create_wallet_returns_wallet_and_mnemonic(service: WalletService, session: Session) -> None:
     wallet, mnemonic = service.create_wallet(session, "Sparen", Network.TESTNET)
 
     assert isinstance(wallet, Wallet)
@@ -127,9 +123,7 @@ def test_create_wallet_with_24_words(service: WalletService, session: Session) -
 
 
 # Genau eine Adresse wird erzeugt – abgeleitet aus dem xpub mit chain 0 (extern) und index 0
-def test_create_wallet_creates_first_receive_address(
-    service: WalletService, session: Session, keys: FakeKeyManager
-) -> None:
+def test_create_wallet_creates_first_receive_address(service: WalletService, session: Session, keys: FakeKeyManager) -> None:
     wallet, _ = service.create_wallet(session, "Sparen", Network.TESTNET)
 
     assert keys.address_calls == [("tpub-12", 0, 0)]
@@ -175,9 +169,7 @@ def test_create_wallet_does_not_store_mnemonic(service: WalletService, session: 
 
 
 # Release 1: nur Testnet
-def test_create_wallet_rejects_mainnet(
-    service: WalletService, session: Session, db: FakeDatabase
-) -> None:
+def test_create_wallet_rejects_mainnet(service: WalletService, session: Session, db: FakeDatabase) -> None:
     with pytest.raises(ValueError):
         service.create_wallet(session, "Sparen", Network.MAINNET)
     assert session.user.get_wallets() == []
@@ -196,18 +188,14 @@ def test_create_wallet_rejects_invalid_word_count(
 
 # Leere Namen sind nicht erlaubt
 @pytest.mark.parametrize("name", ["", "   "])
-def test_create_wallet_rejects_empty_name(
-    service: WalletService, session: Session, db: FakeDatabase, name: str
-) -> None:
+def test_create_wallet_rejects_empty_name(service: WalletService, session: Session, db: FakeDatabase, name: str) -> None:
     with pytest.raises(ValueError):
         service.create_wallet(session, name, Network.TESTNET)
     assert db.saved == []
 
 
 # Wallet-Namen sind pro User eindeutig
-def test_create_wallet_rejects_duplicate_name(
-    service: WalletService, session: Session, db: FakeDatabase
-) -> None:
+def test_create_wallet_rejects_duplicate_name(service: WalletService, session: Session, db: FakeDatabase) -> None:
     service.create_wallet(session, "Sparen", Network.TESTNET)
     with pytest.raises(ValueError):
         service.create_wallet(session, "Sparen", Network.TESTNET)
@@ -238,9 +226,7 @@ def real_service(db: FakeDatabase) -> WalletService:
 
 
 # /PAK010/: 12 Wörter werden zurückgegeben, erste Adresse beginnt mit tb1q
-def test_pak010_twelve_words_and_tb1q_address(
-    real_service: WalletService, session: Session
-) -> None:
+def test_pak010_twelve_words_and_tb1q_address(real_service: WalletService, session: Session) -> None:
     wallet, mnemonic = real_service.create_wallet(session, "Sparen", Network.TESTNET)
 
     assert len(mnemonic.split()) == 12
