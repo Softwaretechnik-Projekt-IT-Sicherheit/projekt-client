@@ -26,13 +26,12 @@ class WalletService:
         self._validator: TransactionValidator = validator
 
     def create_wallet(self, session: Session, name: str, network: Network, words: int = 12) -> tuple[Wallet, str]:
-        # 1. Nur Testnet erlaubt
+
         if network is not Network.TESTNET:
             raise ValueError("Nur Testnet erlaubt")
 
-        # 2. Nur BIP39-Wortzahlen erlaubt: 12, 15, 18, 21, 24
-        if words not in [12, 15, 18, 21, 24]:
-            raise ValueError("Nur BIP39-Wortzahlen erlaubt: 12, 15, 18, 21, 24")
+        if words not in (12, 24):
+            raise ValueError("Nur 12 oder 24 Wörter erlaubt")
 
         # 3. Name: Leerzeichen am Rand entfernen, darf nicht leer sein,
         #    darf beim User noch nicht existieren
