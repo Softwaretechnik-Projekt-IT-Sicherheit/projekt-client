@@ -15,7 +15,8 @@ class KeyManager:
         self._mnemonic = Mnemonic(language=language)
 
     def generate_mnemonic(self, words: int = 12) -> str:
-        strength = int(words * math.log2(len(self._mnemonic.wordlist())) * ENTROPY_FRACTION) # Entropy calculation for 128/256 Bit Entropy
+        # Entropy calculation for 128/256 Bit Entropy
+        strength = int(words * math.log2(len(self._mnemonic.wordlist())) * ENTROPY_FRACTION)
         return str(self._mnemonic.generate(strength=strength))
 
     def validate_mnemonic(self, mnemonic: str) -> bool:
