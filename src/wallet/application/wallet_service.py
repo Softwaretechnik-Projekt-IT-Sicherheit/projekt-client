@@ -25,9 +25,7 @@ class WalletService:
         self._chain: BlockchainClient = chain
         self._validator: TransactionValidator = validator
 
-    def create_wallet(
-        self, session: Session, name: str, network: Network, words: int = 12
-    ) -> tuple[Wallet, str]:
+    def create_wallet(self, session: Session, name: str, network: Network, words: int = 12) -> tuple[Wallet, str]:
         # 1. Nur Testnet erlaubt
         if network is not Network.TESTNET:
             raise ValueError("Nur Testnet erlaubt")
@@ -67,25 +65,19 @@ class WalletService:
         self._db.save_wallet(session.user)
         return wallet, mnemonic
 
-    def restore_wallet(
-        self, session: Session, name: str, mnemonic: str, network: Network
-    ) -> Wallet:
+    def restore_wallet(self, session: Session, name: str, mnemonic: str, network: Network) -> Wallet:
         raise NotImplementedError
 
     def new_address(self, session: Session, wallet: Wallet, change: bool = False) -> Address:
         raise NotImplementedError
 
-    def discover_addresses(
-        self, session: Session, wallet: Wallet, gap_limit: int = 20
-    ) -> list[Address]:
+    def discover_addresses(self, session: Session, wallet: Wallet, gap_limit: int = 20) -> list[Address]:
         raise NotImplementedError
 
     def get_balance(self, session: Session, wallet: Wallet) -> Amount:
         raise NotImplementedError
 
-    def build_transaction(
-        self, session: Session, wallet: Wallet, to: str, amount: Amount
-    ) -> Transaction:
+    def build_transaction(self, session: Session, wallet: Wallet, to: str, amount: Amount) -> Transaction:
         raise NotImplementedError
 
     def broadcast(self, session: Session, wallet: Wallet, tx: Transaction) -> str:

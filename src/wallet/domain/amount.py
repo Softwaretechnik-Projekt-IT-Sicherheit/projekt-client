@@ -32,9 +32,7 @@ class Amount:
         Wandelt den Wert exakt in Satoshi um (deswegen ohne floats).
         """
         if not isinstance(text, str):
-            raise InvalidAmountError(
-                f"Eingabe muss ein String sein, nicht '{type(text).__name__}'."
-            )
+            raise InvalidAmountError(f"Eingabe muss ein String sein, nicht '{type(text).__name__}'.")
         cleaned_text = text.strip().replace(",", ".")
         if not cleaned_text:
             raise InvalidAmountError("Eingabe darf nicht leer sein.")
@@ -60,9 +58,7 @@ class Amount:
         sats_decimal = decimal * Decimal(COIN_IN_SATS)
         # Überprüfung ob richtig abgebildet
         if sats_decimal != sats_decimal.to_integral_value():
-            raise InvalidAmountError(
-                f"Betrag konnte nicht exakt in Satoshis umgewandelt werden: '{text}'."
-            )
+            raise InvalidAmountError(f"Betrag konnte nicht exakt in Satoshis umgewandelt werden: '{text}'.")
 
         return cls(sats=int(sats_decimal))
 
@@ -80,7 +76,5 @@ class Amount:
         if not isinstance(other, Amount):
             return NotImplemented
         if self.sats - other.sats < 0:
-            raise NegativeAmountError(
-                f"Subtraktion führt zu einem negativen Betrag: '{self.sats} - {other.sats}'"
-            )
+            raise NegativeAmountError(f"Subtraktion führt zu einem negativen Betrag: '{self.sats} - {other.sats}'")
         return Amount(self.sats - other.sats)

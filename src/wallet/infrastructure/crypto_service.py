@@ -38,9 +38,7 @@ TAG_LENGTH = 16  # GCM-Authentifizierungs-Tag
 # Verschlüsselungsschlüssel aus demselben scrypt-Masterkey (ein Salt pro User).
 # Werden aus der Environment-Datei geladen
 HKDF_INFO_PASSWORD_HASH = os.environ.get("HKDF_INFO_PASSWORD_HASH", "wallet/password-hash").encode()
-HKDF_INFO_ENCRYPTION_KEY = os.environ.get(
-    "HKDF_INFO_ENCRYPTION_KEY", "wallet/encryption-key"
-).encode()
+HKDF_INFO_ENCRYPTION_KEY = os.environ.get("HKDF_INFO_ENCRYPTION_KEY", "wallet/encryption-key").encode()
 
 
 class CryptoService:
