@@ -6,6 +6,7 @@ from bitcoinlib.mnemonic import Mnemonic
 
 from wallet.domain import Network, Transaction, Wallet
 
+ENTROPY_FRACTION = 32 / 33 #32/33 Parts Entropy, 1/33 Parts checksum
 
 class KeyManager:
     _mnemonic: Mnemonic
@@ -14,7 +15,7 @@ class KeyManager:
         self._mnemonic = Mnemonic(language=language)
 
     def generate_mnemonic(self, words: int = 12) -> str:
-        strength = int(words * math.log2(len(self._mnemonic.wordlist())) * 32 / 33) # Entropy calculation for 128/256 Bit Entropy
+        strength = int(words * math.log2(len(self._mnemonic.wordlist())) * ENTROPY_FRACTION) # Entropy calculation for 128/256 Bit Entropy
         return str(self._mnemonic.generate(strength=strength))
 
     def validate_mnemonic(self, mnemonic: str) -> bool:
