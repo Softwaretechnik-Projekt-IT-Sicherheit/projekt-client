@@ -1,16 +1,3 @@
-"""Tests für WalletService.create_wallet (T0012 – Initiale Wallet-Erstellung).
-
-Anforderungen: /PF 010/, /PF 020/, /PAK010/, /PNL 010/, /PND 020/
-
-Der WalletService verbindet Database, KeyManager, BlockchainClient und TransactionValidator.
-Diese Abhängigkeiten sind noch nicht fertig – deshalb werden sie hier durch einfache
-Fakes ersetzt. So wird nur die Logik des WalletService getestet.
-
-Ausnahme: Die Integrationstests am Ende nutzen den echten KeyManager. Solange der noch
-`NotImplementedError` wirft, werden sie automatisch als xfail gewertet (siehe conftest.py)
-und werden grün, sobald der KeyManager fertig ist.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -198,7 +185,7 @@ def test_create_wallet_rejects_mainnet(
 
 
 # Nur BIP39-konforme Wortanzahlen sind erlaubt
-@pytest.mark.parametrize("words", [0, 11, 13, 25])
+@pytest.mark.parametrize("words", [0, 11, 13, 15, 18, 21, 25])
 def test_create_wallet_rejects_invalid_word_count(
     service: WalletService, session: Session, db: FakeDatabase, words: int
 ) -> None:
