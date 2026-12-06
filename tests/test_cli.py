@@ -1,0 +1,184 @@
+"""Tests für das CLI-Grundgerüst: Registry, Shell, Bestätigung, Fehlerbehandlung (T0020)."""
+
+from unittest.mock import MagicMock
+
+import pytest
+
+from wallet.application import Session
+from wallet.domain import Amount, Network, User, Wallet
+from wallet.domain.amount_errors import InvalidAmountError
+from wallet.infrastructure import NetworkUnavailableError
+from wallet.presentation import CLI, Locale
+from wallet.presentation.cli import ExitCode
+
+SEED_WORDS = "abandon ability able about above absent absorb abstract absurd abuse access accident"
+
+
+@pytest.fixture
+def auth() -> MagicMock:
+    user = User("alice", b"hash", b"salt")
+    user.add_wallet(Wallet("spar", Network.TESTNET, "xpub", "prkey"))
+    auth = MagicMock()
+    auth.login.return_value = Session(user)
+    return auth
+
+
+@pytest.fixture
+def wallets() -> MagicMock:
+    return MagicMock()
+
+
+@pytest.fixture
+def cli(auth: MagicMock, wallets: MagicMock, monkeypatch: pytest.MonkeyPatch) -> CLI:
+    monkeypatch.setattr("getpass.getpass", lambda _prompt="": "geheim")
+    return CLI(Locale(), auth, wallets)
+
+
+def feed(monkeypatch: pytest.MonkeyPatch, *lines: str) -> None:
+    """Simuliert Tastatureingaben; danach folgt EOF wie bei Strg+D."""
+    answers = list(lines)
+
+    def fake_input(_prompt: str = "") -> str:
+        if not answers:
+            raise EOFError
+        return answers.pop(0)
+
+    monkeypatch.setattr("builtins.input", fake_input)
+
+
+def test_no_arguments_shows_german_help(cli: CLI, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main([]) == ExitCode.OK
+    out = capsys.readouterr().out
+    assert "verfügbare Befehle" in out
+    assert "login <benutzername>" in out
+
+
+def test_unknown_command_points_to_help(cli: CLI, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["foo"]) == ExitCode.USAGE
+    err = capsys.readouterr().err
+    assert "Unbekannter Befehl: foo" in err
+    assert "'help'" in err
+
+
+@pytest.mark.parametrize("argv", [["login"], ["login", "a", "b"], ["login", "a", "--x"]])
+def test_wrong_arguments_show_usage(cli: CLI, capsys: pytest.CaptureFixture[str], argv: list[str]) -> None:
+    assert cli.main(argv) == ExitCode.USAGE
+    assert "login <benutzername>" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("answer", "expected"), [("JA", True), ("ja", False), ("j", False), ("", False)])
+def test_confirm_only_accepts_exact_ja(cli: CLI, monkeypatch: pytest.MonkeyPatch, answer: str, expected: bool) -> None:
+    feed(monkeypatch, answer)
+    assert cli._confirm("Wirklich?") is expected
+
+
+def test_ask_password_uses_getpass_not_input(cli: CLI, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("builtins.input", MagicMock(side_effect=AssertionError("input benutzt")))
+    assert cli._ask_password() == "geheim"
+
+
+def test_register_uses_hidden_password(cli: CLI, auth: MagicMock, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["register", "alice"]) == ExitCode.OK
+    auth.register.assert_called_once_with("alice", "geheim")
+    assert "geheim" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (ValueError(SEED_WORDS), "unerwarteter Fehler"),
+        (InvalidAmountError(SEED_WORDS), "Ungültiger Betrag"),
+        (NetworkUnavailableError(SEED_WORDS), "Keine Verbindung"),
+        (NotImplementedError(SEED_WORDS), "noch nicht verfügbar"),
+    ],
+)
+def test_errors_show_locale_message_without_secrets(
+    cli: CLI,
+    auth: MagicMock,
+    capsys: pytest.CaptureFixture[str],
+    error: Exception,
+    message: str,
+) -> None:
+    auth.register.side_effect = error
+    assert cli.main(["register", "alice"]) == ExitCode.ERROR
+    out, err = capsys.readouterr()
+    assert message in err
+    assert SEED_WORDS not in out + err
+    assert "Traceback" not in out + err
+
+
+def test_login_starts_shell_until_logout(
+    cli: CLI,
+    wallets: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    wallets.get_balance.return_value = Amount.from_str("0.5")
+    feed(monkeypatch, "balance spar", "logout", "balance spar")
+    assert cli.main(["login", "alice"]) == ExitCode.OK
+    out = capsys.readouterr().out
+    assert "Kontostand" in out
+    assert "Abgemeldet" in out
+    wallets.get_balance.assert_called_once()  # nach logout keine weiteren Befehle
+
+
+def test_shell_keeps_running_after_errors(
+    cli: CLI, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    feed(monkeypatch, "foo", "balance gibtsnicht", "history spar", "exit")
+    assert cli.main(["login", "alice"]) == ExitCode.OK
+    err = capsys.readouterr().err
+    assert "Unbekannter Befehl: foo" in err
+    assert "gibtsnicht wurde nicht gefunden" in err
+    assert "noch nicht verfügbar" in err
+
+
+def test_shell_help_lists_shell_commands(
+    cli: CLI, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    feed(monkeypatch, "help")
+    cli.main(["login", "alice"])
+    assert "send <wallet> <adresse> <betrag>" in capsys.readouterr().out
+
+
+def test_ctrl_c_aborts_and_ends_session(cli: CLI, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("builtins.input", MagicMock(side_effect=KeyboardInterrupt))
+    assert cli.main(["login", "alice"]) == ExitCode.ABORTED
+    assert cli._session is None
+
+
+def test_address_new_creates_address(
+    cli: CLI,
+    wallets: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    wallets.new_address.return_value.get_address.return_value = "tb1qneu"
+    feed(monkeypatch, "address spar --new")
+    cli.main(["login", "alice"])
+    assert "tb1qneu" in capsys.readouterr().out
+
+
+def test_create_rejects_invalid_word_count(cli: CLI, wallets: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
+    feed(monkeypatch, "create spar 13")
+    cli.main(["login", "alice"])
+    wallets.create_wallet.assert_not_called()
+
+
+@pytest.mark.parametrize(("answer", "broadcast"), [("JA", True), ("ja", False)])
+def test_send_broadcasts_only_after_ja(
+    cli: CLI,
+    wallets: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    answer: str,
+    broadcast: bool,
+) -> None:
+    wallets.build_transaction.return_value.get_fee.return_value = Amount.from_str("0.0001")
+    wallets.broadcast.return_value = "txid123"
+    feed(monkeypatch, "send spar tb1qziel 0.001", answer)
+    cli.main(["login", "alice"])
+    out = capsys.readouterr().out
+    assert wallets.broadcast.called is broadcast
+    assert ("txid123" in out) is broadcast
+    assert ("Abgebrochen" in out) is not broadcast
