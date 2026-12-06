@@ -94,8 +94,7 @@ class KeyManager:
         if not account.is_private:
             raise ValueError("Ungültiger Account-xprv: privater Schlüssel (xprv/tprv) erwartet.")
         child = account.key_for_path(f"{chain}/{index}")
-        return str(
-            Key(child.private_byte, network=account.network, compressed=True).wif())  # BIP84 uses compressed keys
+        return str(Key(child.private_byte, network=account.network, compressed=True).wif())  # BIP84 uses compressed keys
 
     def sign(self, tx: Transaction, mnemonic: str, wallet: Wallet) -> str:
         raise NotImplementedError
