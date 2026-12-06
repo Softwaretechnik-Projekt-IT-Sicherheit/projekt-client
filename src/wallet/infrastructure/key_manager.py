@@ -43,10 +43,6 @@ class KeyManager:
             return False
 
     def derive_xpub(self, mnemonic: str, network: Network) -> str:
-        """Leitet den Account-xpub (Base58: xpub… Mainnet, tpub… Testnet) aus der Seed-Phrase ab.
-
-        Ableitungspfad m/84'/coin_type'/0' nach BIP84; coin_type 0 = Mainnet, 1 = Testnet.
-        """
         if not self.validate_mnemonic(mnemonic):
             raise ValueError("Ungültige Seed-Phrase: Wortanzahl oder Prüfsumme falsch.")
         seed = self._mnemonic.to_seed(mnemonic)
@@ -57,10 +53,6 @@ class KeyManager:
         return str(account.wif(witness_type="legacy"))
 
     def derive_address(self, xpub: str, chain: int, index: int) -> str:
-        """Leitet eine Native-SegWit-Adresse (bech32) aus dem Account-xpub ab.
-
-        Pfad m/84'/coin'/0'/chain/index; chain 0 = Empfang, 1 = Wechselgeld.
-        """
         if chain not in (RECEIVE_CHAIN, CHANGE_CHAIN):
             raise ValueError("Ungültige chain")
         if not isinstance(index, int) or not 0 <= index <= MAX_NORMAL_INDEX:

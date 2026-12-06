@@ -1,4 +1,4 @@
-"""Tests für die HD-Ableitung (T0009): Account-xpub und bech32-Adressen nach BIP84."""
+"""Tests für die HD-Ableitung: Account-xpub und bech32-Adressen nach BIP84."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import pytest
 from wallet.domain import Network
 from wallet.infrastructure.key_manager import KeyManager
 
-# Offizielle BIP84-Testvektoren (github.com/bitcoin/bips/blob/master/bip-0084.mediawiki)
+# Offizielle BIP84-Testvektoren
 BIP84_MNEMONIC = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
 # Account-xpub m/84'/0'/0' (Base58; derselbe Schlüssel wie das zpub aus dem BIP84-Vektor)
 BIP84_XPUB_MAINNET = (
@@ -65,7 +65,6 @@ def test_derive_xpub_testnet_uses_coin_type_1(key_manager: KeyManager) -> None:
     [(chain, index, address) for (chain, index), address in sorted(BIP84_ADDRESSES_MAINNET.items())],
 )
 def test_derive_address_matches_bip84_test_vectors(key_manager: KeyManager, chain: int, index: int, expected: str) -> None:
-    """Akzeptanzkriterium /PNK010/: Adressen stimmen mit den offiziellen BIP84-Testvektoren überein."""
     xpub = key_manager.derive_xpub(BIP84_MNEMONIC, Network.MAINNET)
     assert key_manager.derive_address(xpub, chain=chain, index=index) == expected
 
@@ -82,7 +81,6 @@ def test_derive_address_testnet(key_manager: KeyManager, chain: int, index: int,
 
 
 def test_first_testnet_address_starts_with_tb1q(key_manager: KeyManager) -> None:
-    """Akzeptanzkriterium /PAK010/: erste Testnet-Adresse beginnt mit tb1q."""
     xpub = key_manager.derive_xpub(BIP84_MNEMONIC, Network.TESTNET)
     address = key_manager.derive_address(xpub, chain=0, index=0)
     assert address.startswith("tb1q")
@@ -109,7 +107,6 @@ def test_derive_xpub_and_address_work_for_24_word_mnemonic(key_manager: KeyManag
 
 
 def test_seed_to_first_address_under_2_seconds_offline(key_manager: KeyManager) -> None:
-    """Akzeptanzkriterium /PNL010/: Seed erzeugen + erste Adresse < 2 s ohne Netzwerk."""
     start = time.perf_counter()
     mnemonic = key_manager.generate_mnemonic()
     xpub = key_manager.derive_xpub(mnemonic, Network.TESTNET)
@@ -143,7 +140,6 @@ def test_derive_address_rejects_invalid_xpub(key_manager: KeyManager) -> None:
 
 
 def test_error_messages_do_not_leak_secrets(key_manager: KeyManager) -> None:
-    """Akzeptanzkriterium /PND020/: Keine Seeds/Schlüssel in Fehlermeldungen."""
     with pytest.raises(ValueError) as excinfo:
         key_manager.derive_xpub(INVALID_MNEMONIC, Network.MAINNET)
     assert INVALID_MNEMONIC not in str(excinfo.value)
