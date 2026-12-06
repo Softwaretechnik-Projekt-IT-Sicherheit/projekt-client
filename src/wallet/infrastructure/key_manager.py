@@ -62,9 +62,9 @@ class KeyManager:
         Pfad m/84'/coin'/0'/chain/index; chain 0 = Empfang, 1 = Wechselgeld.
         """
         if chain not in (RECEIVE_CHAIN, CHANGE_CHAIN):
-            raise ValueError("Ungültige chain: 0 = Empfang, 1 = Wechselgeld.")
+            raise ValueError("Ungültige chain")
         if not isinstance(index, int) or not 0 <= index <= MAX_NORMAL_INDEX:
-            raise ValueError("Ungültiger index: ganze Zahl von 0 bis 2^31-1.")
+            raise ValueError("Ungültiger index")
         try:
             account = HDKey.from_wif(xpub)
         except (BKeyError, TypeError, ValueError) as exc:
