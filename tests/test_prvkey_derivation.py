@@ -1,7 +1,7 @@
-"""Tests für die private HD-Ableitung (T0009-b): Account-xprv und WIF je Adresse.
+"""Tests für die private HD-Ableitung: Account-xprv und WIF je Adresse.
 
 Es werden bewusst nur öffentliche Testvektoren (xpub, bech32-Adressen) als Sollwerte
-hartkodiert — keine privaten Schlüssel (/PND020/). Die WIF-Keys werden über den
+hartkodiert — keine privaten Schlüssel. Die WIF-Keys werden über den
 Rückweg WIF -> Pubkey -> Adresse gegen die offiziellen BIP84-Vektoren geprüft.
 """
 
@@ -13,7 +13,7 @@ from bitcoinlib.keys import HDKey, Key
 from wallet.domain import Network
 from wallet.infrastructure.key_manager import KeyManager
 
-# Offizielle BIP84-Testvektoren (github.com/bitcoin/bips/blob/master/bip-0084.mediawiki)
+# Offizielle BIP84-Testvektoren
 BIP84_MNEMONIC = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
 # öffentlicher Account-Key m/84'/0'/0' (Base58); derselbe Schlüssel wie der zpub aus dem BIP84-Vektor
 BIP84_XPUB_MAINNET = (
@@ -125,7 +125,7 @@ def test_derive_private_key_rejects_out_of_range_index(key_manager: KeyManager) 
 
 
 def test_error_messages_do_not_leak_secrets(key_manager: KeyManager) -> None:
-    """Akzeptanzkriterium /PND020/: Keine Seeds/Schlüssel in Fehlermeldungen."""
+    """Keine Seeds/Schlüssel in Fehlermeldungen."""
     with pytest.raises(ValueError) as excinfo:
         key_manager.derive_xprv(INVALID_MNEMONIC, Network.MAINNET)
     assert INVALID_MNEMONIC not in str(excinfo.value)
