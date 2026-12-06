@@ -43,10 +43,26 @@ class KeyManager:
             return False
 
     def derive_xpub(self, mnemonic: str, network: Network) -> str:
-        raise NotImplementedError
+        if not self.validate_mnemonic(mnemonic):
+            raise ValueError("Ungültige Seed-Phrase: Wortanzahl oder Prüfsumme falsch.")
+        seed = self._mnemonic.to_seed(mnemonic)
+        coin_type = COIN_TYPE_TESTNET if network is Network.TESTNET else COIN_TYPE_MAINNET
+        path = f"m/{BIP84_PURPOSE}'/{coin_type}'/{ACCOUNT_INDEX}'"
+        root = HDKey.from_seed(seed, network=network.value)
+        account = root.key_for_path(path).public()
+        return str(account.wif(witness_type="legacy"))
 
     def derive_address(self, xpub: str, chain: int, index: int) -> str:
-        raise NotImplementedError
+        if chain not in (RECEIVE_CHAIN, CHANGE_CHAIN):
+            raise ValueError("Ungültige chain")
+        if not isinstance(index, int) or not 0 <= index <= MAX_NORMAL_INDEX:
+            raise ValueError("Ungültiger index")
+        try:
+            account = HDKey.from_wif(xpub)
+        except (BKeyError, TypeError, ValueError) as exc:
+            raise ValueError("Ungültiger Account-xpub.") from exc
+        child = account.key_for_path(f"{chain}/{index}")
+        return str(child.address(encoding="bech32"))
 
     def derive_xprv(self, mnemonic: str, network: Network) -> str:
         """Privater HD-Account-Key m/84'/coin'/0' (xprv… Mainnet, tprv… Testnet, Base58).
