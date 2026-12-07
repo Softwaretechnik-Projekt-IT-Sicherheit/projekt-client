@@ -61,18 +61,18 @@ class AuthService:
             raise AccountLockedError(remaining)
 
         user = self._db.get_user(username)
+        # Bei unbekanntem User trotzdem mit Dummy-Salt ableiten, damit die Laufzeit
+        # nicht verrät, ob der Benutzername existiert (Timing-Seitenkanal).
         salt = user.get_salt() if user is not None else self._crypto.generate_salt()
         try:
             self._crypto.set_masterkey(password, salt)
             candidate = self._crypto.derive_password_hash()
-            ok = user is not None and hmac.compare_digest(candidate, user.get_password_hash())
-            if not ok:
-                self._crypto.clear_masterkey()
         except BaseException:
             self._crypto.clear_masterkey()
             raise
 
-        if not ok or user is None:
+        if user is None or not hmac.compare_digest(candidate, user.get_password_hash()):
+            self._crypto.clear_masterkey()
             self._record_failure(username)
             raise InvalidCredentialsError()
 
