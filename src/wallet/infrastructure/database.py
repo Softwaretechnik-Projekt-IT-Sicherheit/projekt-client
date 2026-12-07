@@ -46,6 +46,42 @@ class Database:
         cursor.close()
         return user
 
+    #########################
+    # Login Attempts (Brute-Force-Schutz)
+    #########################
+
+    # Failed attempts and lock time for a username; (0, None) if nothing is stored
+    def get_login_attempts(self, username: str) -> tuple[int, float | None]:
+        cursor = self._conn.cursor()
+        cursor.execute(
+            "SELECT failed_attempts, locked_until FROM Login_Attempts WHERE username = ?",
+            (username,),
+        )
+        row = cursor.fetchone()
+        cursor.close()
+        if row is None:
+            return 0, None
+        return int(row[0]), None if row[1] is None else float(row[1])
+
+    # Insert or update failed attempts and lock time for a username
+    def save_login_attempts(self, username: str, failed_attempts: int, locked_until: float | None) -> None:
+        cursor = self._conn.cursor()
+        cursor.execute(
+            """INSERT INTO Login_Attempts (username, failed_attempts, locked_until)
+            VALUES (?, ?, ?) ON CONFLICT(username) DO UPDATE SET
+            failed_attempts = excluded.failed_attempts, locked_until = excluded.locked_until""",
+            (username, failed_attempts, locked_until),
+        )
+        self._conn.commit()
+        cursor.close()
+
+    # Remove stored attempts (after successful login)
+    def reset_login_attempts(self, username: str) -> None:
+        cursor = self._conn.cursor()
+        cursor.execute("DELETE FROM Login_Attempts WHERE username = ?", (username,))
+        self._conn.commit()
+        cursor.close()
+
     # Load all Wallets for a user
     def load_wallets(self, user: User) -> None:
         cursor = self._conn.cursor()
