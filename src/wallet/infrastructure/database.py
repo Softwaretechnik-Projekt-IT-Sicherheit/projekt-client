@@ -64,9 +64,7 @@ class Database:
         return int(row[0]), None if row[1] is None else float(row[1])
 
     # Insert or update failed attempts and lock time for a username
-    def save_login_attempts(
-        self, username: str, failed_attempts: int, locked_until: float | None
-    ) -> None:
+    def save_login_attempts(self, username: str, failed_attempts: int, locked_until: float | None) -> None:
         cursor = self._conn.cursor()
         cursor.execute(
             """INSERT INTO Login_Attempts (username, failed_attempts, locked_until)
