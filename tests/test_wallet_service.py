@@ -152,8 +152,8 @@ def test_create_wallet_rejects_mainnet(service: WalletService, session: Session,
     assert db.saved == []
 
 
-# Nur 12 oder 24 Wörter – das entscheidet der KeyManager. Die Fehlermeldung bleibt
-# generisch, interne bitcoinlib-Meldungen ("Strength should be ...") kommen nicht durch.
+# Nur 12 oder 24 Wörter – wird vor dem Erzeugen der Seed-Phrase geprüft, es entsteht keine
+# Wallet und keine interne bitcoinlib-Meldung ("Strength should be ...") kommt durch.
 @pytest.mark.parametrize("words", [0, 11, 13, 15, 18, 21, 25])
 def test_create_wallet_rejects_invalid_word_count(
     service: WalletService, session: Session, db: FakeDatabase, words: int

@@ -9,7 +9,10 @@ from wallet.domain.transaction import Transaction
 from wallet.domain.wallet import Wallet
 from wallet.infrastructure.blockchain_client import BlockchainClient
 from wallet.infrastructure.database import Database
-from wallet.infrastructure.key_manager import KeyManager
+from wallet.infrastructure.key_manager import RECEIVE_CHAIN, KeyManager
+
+ALLOWED_WORD_COUNTS = (12, 24)
+FIRST_ADDRESS_INDEX = 0
 
 
 class WalletService:
@@ -30,36 +33,30 @@ class WalletService:
         if network is not Network.TESTNET:
             raise ValueError("Nur Testnet erlaubt")
 
-        if words not in (12, 24):
+        if words not in ALLOWED_WORD_COUNTS:
             raise ValueError("Nur 12 oder 24 Wörter erlaubt")
 
-        # 3. Name: Leerzeichen am Rand entfernen, darf nicht leer sein,
-        #    darf beim User noch nicht existieren
         name = name.strip()
         if not name:
             raise ValueError("Name darf nicht leer sein")
         if session.user.get_wallet(name) is not None:
             raise ValueError(f"Wallet mit Name '{name}' existiert bereits")
 
-        # 4. Seed-Phrase erzeugen und Schlüssel ableiten
         mnemonic = self._keys.generate_mnemonic(words)
         xpub = self._keys.derive_xpub(mnemonic, network)
         xprv = self._keys.derive_xprv(mnemonic, network)
 
-        # 5. Wallet-Objekt anlegen
         wallet = Wallet(name, network, xpub, xprv)
 
-        # 6. Erste Empfangsadresse (chain 0, index 0) ableiten und anhängen
         address = Address(
-            self._keys.derive_address(xpub, 0, 0),  # die Adresse als String
-            Amount(0),  # Startguthaben
-            datetime.now(),  # Zeitpunkt der Aktualisierung
-            self._keys.derive_private_key(xprv, 0, 0),  # privater Schlüssel dieser Adresse
+            self._keys.derive_address(xpub, RECEIVE_CHAIN, FIRST_ADDRESS_INDEX),
+            Amount(0),
+            datetime.now(),
+            self._keys.derive_private_key(xprv, RECEIVE_CHAIN, FIRST_ADDRESS_INDEX),
             refund_address=False,
         )
         wallet.add_address(address)
 
-        # 7. Wallet dem User hinzufügen und speichern
         session.user.add_wallet(wallet)
         self._db.save_wallet(session.user)
         return wallet, mnemonic
