@@ -26,11 +26,14 @@ class WalletService:
         self._validator: TransactionValidator = validator
 
     def create_wallet(self, session: Session, name: str, network: Network, words: int = 12) -> tuple[Wallet, str]:
-        # 1. Nur Testnet erlaubt (Release 1)
+
         if network is not Network.TESTNET:
             raise ValueError("Nur Testnet erlaubt")
 
-        # 2. Name: Leerzeichen am Rand entfernen, darf nicht leer sein,
+        if words not in (12, 24):
+            raise ValueError("Nur 12 oder 24 Wörter erlaubt")
+
+        # 3. Name: Leerzeichen am Rand entfernen, darf nicht leer sein,
         #    darf beim User noch nicht existieren
         name = name.strip()
         if not name:
@@ -38,16 +41,8 @@ class WalletService:
         if session.user.get_wallet(name) is not None:
             raise ValueError(f"Wallet mit Name '{name}' existiert bereits")
 
-        # 3. Seed-Phrase erzeugen und vom KeyManager prüfen lassen
-        #    (ungültige Wortanzahl -> generische Fehlermeldung, keine Interna)
-        try:
-            mnemonic = self._keys.generate_mnemonic(words)
-        except ValueError:
-            raise ValueError("Wallet konnte nicht erstellt werden") from None
-        if not self._keys.validate_mnemonic(mnemonic):
-            raise ValueError("Wallet konnte nicht erstellt werden")
-
-        # 4. Schlüssel ableiten
+        # 4. Seed-Phrase erzeugen und Schlüssel ableiten
+        mnemonic = self._keys.generate_mnemonic(words)
         xpub = self._keys.derive_xpub(mnemonic, network)
         xprv = self._keys.derive_xprv(mnemonic, network)
 
