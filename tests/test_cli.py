@@ -64,8 +64,9 @@ def feed(monkeypatch: pytest.MonkeyPatch, *lines: str) -> None:
     monkeypatch.setattr("builtins.input", fake_input)
 
 
-def test_no_arguments_shows_german_help(cli: CLI, capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main([]) == ExitCode.OK
+@pytest.mark.parametrize("argv", [[], ["--help"], ["-h"], ["help"]])
+def test_help_shows_german_command_overview(cli: CLI, capsys: pytest.CaptureFixture[str], argv: list[str]) -> None:
+    assert cli.main(argv) == ExitCode.OK
     out = capsys.readouterr().out
     assert "verfügbare Befehle" in out
     assert "login <benutzername>" in out
@@ -76,6 +77,15 @@ def test_unknown_command_points_to_help(cli: CLI, capsys: pytest.CaptureFixture[
     err = capsys.readouterr().err
     assert "Unbekannter Befehl: foo" in err
     assert "'help'" in err
+
+
+def test_shell_command_before_login_asks_for_login(cli: CLI, wallets: MagicMock, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["balance", "spar"]) == ExitCode.USAGE
+    err = capsys.readouterr().err
+    assert "erst nach der Anmeldung verfügbar" in err
+    assert "login <benutzername>" in err
+    assert "Unbekannter Befehl" not in err
+    wallets.get_balance.assert_not_called()
 
 
 @pytest.mark.parametrize("argv", [["login"], ["login", "a", "b"], ["login", "a", "--x"]])

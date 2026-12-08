@@ -76,7 +76,8 @@ class CLI:
 
     def main(self, argv: list[str]) -> int:
         try:
-            if not argv:
+            # Ohne Argumente oder mit den üblichen Hilfe-Flags nur die Befehlsübersicht zeigen
+            if not argv or argv in (["--help"], ["-h"]):
                 self._help()
                 return ExitCode.OK
             code = self._dispatch(self.start_commands, argv)
@@ -108,7 +109,7 @@ class CLI:
         try:
             command = commands.get(name)
             if command is None:
-                raise _CliError(self._locator.get("error.unknown_command", command=name), ExitCode.USAGE)
+                raise self._not_available(name)
             try:
                 inspect.signature(command).bind(*positional, **flags)
             except TypeError:
@@ -143,13 +144,20 @@ class CLI:
             case AccountLockedError():
                 return self._locator.get("error.account_locked", seconds=math.ceil(error.remaining_seconds))
             case PasswordTooShortError():
-                return self._locator.get("error.password_too_short", min_length=error.min_length)
+                return self._locator.get("error.min_length", min_length=error.min_length)
             case UsernameTakenError():
                 return self._locator.get("error.username_taken")
             case InvalidUsernameError():
                 return self._locator.get("error.invalid_username")
             case _:
                 return self._locator.get("error.unexpected")
+
+    def _not_available(self, name: str) -> _CliError:
+        # Shell-Befehl vor dem Login: auf die Anmeldung hinweisen statt "Unbekannter Befehl"
+        if self._session is None and name in self.shell_commands:
+            usage = self._locator.get("usage.login")
+            return _CliError(self._locator.get("error.login_required", command=name, usage=usage), ExitCode.USAGE)
+        return _CliError(self._locator.get("error.unknown_command", command=name), ExitCode.USAGE)
 
     def _usage(self, command: str) -> _CliError:
         usage = self._locator.get(f"usage.{command}")
@@ -215,9 +223,6 @@ class CLI:
 
     def show_transactions(self, name: str) -> None:
         # shortcut: WalletService kann noch keine Transaktionen auflisten; mit dem History-Ticket
-        raise NotImplementedError
-
-    def create_transactions(self) -> None:
         raise NotImplementedError
 
     def send(self, name: str, to: str, amount: str) -> None:

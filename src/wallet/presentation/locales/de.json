@@ -25,8 +25,9 @@
   "error": {
     "unknown_command": "Unbekannter Befehl: {command}. Mit 'help' siehst du alle Befehle.",
     "usage": "Falsche Verwendung. Richtig: {usage}",
+    "login_required": "Der Befehl {command} ist erst nach der Anmeldung verfügbar. Anmelden mit: {usage}",
     "invalid_username": "Der Benutzername darf nicht leer sein.",
-    "password_too_short": "Das Passwort muss mindestens {min_length} Zeichen lang sein.",
+    "min_length": "Das Passwort muss mindestens {min_length} Zeichen lang sein.",
     "username_taken": "Dieser Benutzername ist bereits vergeben.",
     "invalid_credentials": "Benutzername oder Passwort falsch.",
     "account_locked": "Zu viele Fehlversuche. Bitte in {seconds} Sekunden erneut versuchen.",
