@@ -4,11 +4,7 @@ import pytest
 
 from wallet.application import Session, TransactionValidator, WalletService
 from wallet.domain import Amount, Network, User, Wallet
-from wallet.infrastructure import BlockchainClient, Database, KeyManager
-
-# --------------------------------------------------------------------------------------
-# Fakes (nur für Infrastruktur mit Datei- bzw. Netzwerkzugriff)
-# --------------------------------------------------------------------------------------
+from wallet.infrastructure import BlockchainClient, CryptoService, Database, KeyManager
 
 
 class FakeDatabase(Database):
@@ -28,11 +24,6 @@ class FakeBlockchainClient(BlockchainClient):
         pass
 
 
-# --------------------------------------------------------------------------------------
-# Fixtures
-# --------------------------------------------------------------------------------------
-
-
 @pytest.fixture
 def keys() -> KeyManager:
     return KeyManager()
@@ -49,14 +40,14 @@ def service(db: FakeDatabase, keys: KeyManager) -> WalletService:
 
 
 @pytest.fixture
-def session() -> Session:
+def crypto() -> CryptoService:
+    return CryptoService()
+
+
+@pytest.fixture
+def session(crypto: CryptoService) -> Session:
     user = User("alice", b"\x00" * 32, b"\x01" * 16, id=1)
-    return Session(user)
-
-
-# --------------------------------------------------------------------------------------
-# Grundfunktion
-# --------------------------------------------------------------------------------------
+    return Session(user, b"\x03" * 32, crypto)
 
 
 # Neue Wallet wird mit Name, Netzwerk und den aus der Mnemonic abgeleiteten Schlüsseln
@@ -72,7 +63,7 @@ def test_create_wallet_returns_wallet_and_mnemonic(service: WalletService, sessi
     assert wallet.get_prkey() == keys.derive_xprv(mnemonic, Network.TESTNET)
 
 
-# /PAK010/: Standard sind 12 Wörter, erste Adresse beginnt mit tb1q
+# Standard sind 12 Wörter, erste Adresse beginnt mit tb1q
 def test_pak010_twelve_words_and_tb1q_address(service: WalletService, session: Session) -> None:
     wallet, mnemonic = service.create_wallet(session, "Sparen", Network.TESTNET)
 
@@ -95,11 +86,6 @@ def test_mnemonics_are_random(service: WalletService, session: Session) -> None:
     assert first != second
 
 
-# --------------------------------------------------------------------------------------
-# Erste Empfangsadresse (chain 0, index 0)
-# --------------------------------------------------------------------------------------
-
-
 # Genau eine Adresse wird erzeugt – abgeleitet mit chain 0 (extern) und index 0
 def test_create_wallet_creates_first_receive_address(service: WalletService, session: Session, keys: KeyManager) -> None:
     wallet, _ = service.create_wallet(session, "Sparen", Network.TESTNET)
@@ -113,11 +99,6 @@ def test_create_wallet_creates_first_receive_address(service: WalletService, ses
     assert address.is_refund_address() is False
 
 
-# --------------------------------------------------------------------------------------
-# Speichern
-# --------------------------------------------------------------------------------------
-
-
 # Wallet hängt am User der Session und wird MIT der ersten Adresse gespeichert
 def test_create_wallet_persists_wallet_with_first_address(
     service: WalletService, session: Session, db: FakeDatabase
@@ -128,20 +109,13 @@ def test_create_wallet_persists_wallet_with_first_address(
     assert db.saved == [{"Sparen": [wallet.get_addresses()[0].get_address()]}]
 
 
-# /PND 020/: Die Mnemonic darf nicht im Wallet- oder Adressobjekt landen (und damit
-# nicht in der Datenbank). Gespeichert werden nur die abgeleiteten Schlüssel, die die
-# Database verschlüsselt ablegt.
+# Mnemonic nicht gespeichert
 def test_create_wallet_does_not_store_mnemonic(service: WalletService, session: Session) -> None:
     wallet, mnemonic = service.create_wallet(session, "Sparen", Network.TESTNET)
 
     assert mnemonic not in vars(wallet).values()
     for address in wallet.get_addresses():
         assert mnemonic not in vars(address).values()
-
-
-# --------------------------------------------------------------------------------------
-# Ungültige Eingaben – es darf jeweils nichts gespeichert werden
-# --------------------------------------------------------------------------------------
 
 
 # Release 1: nur Testnet
@@ -185,9 +159,9 @@ def test_create_wallet_rejects_duplicate_name(service: WalletService, session: S
 
 
 # Ein anderer User darf denselben Wallet-Namen verwenden
-def test_create_wallet_same_name_for_other_user_is_allowed(service: WalletService) -> None:
-    alice = Session(User("alice", b"\x00" * 32, b"\x01" * 16, id=1))
-    bob = Session(User("bob", b"\x00" * 32, b"\x02" * 16, id=2))
+def test_create_wallet_same_name_for_other_user_is_allowed(service: WalletService, crypto: CryptoService) -> None:
+    alice = Session(User("alice", b"\x00" * 32, b"\x01" * 16, id=1), b"\x03" * 32, crypto)
+    bob = Session(User("bob", b"\x00" * 32, b"\x02" * 16, id=2), b"\x04" * 32, crypto)
 
     service.create_wallet(alice, "Sparen", Network.TESTNET)
     service.create_wallet(bob, "Sparen", Network.TESTNET)
