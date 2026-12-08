@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from wallet.application.session import Session
 from wallet.application.transaction_validator import TransactionValidator
 from wallet.domain.address import Address
@@ -7,7 +9,10 @@ from wallet.domain.transaction import Transaction
 from wallet.domain.wallet import Wallet
 from wallet.infrastructure.blockchain_client import BlockchainClient
 from wallet.infrastructure.database import Database
-from wallet.infrastructure.key_manager import KeyManager
+from wallet.infrastructure.key_manager import RECEIVE_CHAIN, KeyManager
+
+ALLOWED_WORD_COUNTS = (12, 24)
+FIRST_ADDRESS_INDEX = 0
 
 
 class WalletService:
@@ -24,7 +29,37 @@ class WalletService:
         self._validator: TransactionValidator = validator
 
     def create_wallet(self, session: Session, name: str, network: Network, words: int = 12) -> tuple[Wallet, str]:
-        raise NotImplementedError
+
+        if network is not Network.TESTNET:
+            raise ValueError("Nur Testnet erlaubt")
+
+        if words not in ALLOWED_WORD_COUNTS:
+            raise ValueError("Nur 12 oder 24 Wörter erlaubt")
+
+        name = name.strip()
+        if not name:
+            raise ValueError("Name darf nicht leer sein")
+        if session.user.get_wallet(name) is not None:
+            raise ValueError(f"Wallet mit Name '{name}' existiert bereits")
+
+        mnemonic = self._keys.generate_mnemonic(words)
+        xpub = self._keys.derive_xpub(mnemonic, network)
+        xprv = self._keys.derive_xprv(mnemonic, network)
+
+        wallet = Wallet(name, network, xpub, xprv)
+
+        address = Address(
+            self._keys.derive_address(xpub, RECEIVE_CHAIN, FIRST_ADDRESS_INDEX),
+            Amount(0),
+            datetime.now(),
+            self._keys.derive_private_key(xprv, RECEIVE_CHAIN, FIRST_ADDRESS_INDEX),
+            refund_address=False,
+        )
+        wallet.add_address(address)
+
+        session.user.add_wallet(wallet)
+        self._db.save_wallet(session.user)
+        return wallet, mnemonic
 
     def restore_wallet(self, session: Session, name: str, mnemonic: str, network: Network) -> Wallet:
         raise NotImplementedError
