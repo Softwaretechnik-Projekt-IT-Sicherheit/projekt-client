@@ -78,3 +78,44 @@ class Amount:
         if self.sats - other.sats < 0:
             raise NegativeAmountError(f"Subtraktion führt zu einem negativen Betrag: '{self.sats} - {other.sats}'")
         return Amount(self.sats - other.sats)
+
+    # Needed for Backpack Problem
+    def __eq__(self, other: object):
+        if not isinstance(other, Amount):
+            return False
+        if self.sats == other.sats:
+            return True
+        else:
+            return False
+
+    def __lt__(self, other: object):
+        if not isinstance(other, Amount):
+            raise NotImplemented
+        if self.sats < other.sats:
+            return True
+        else:
+            return False
+
+    def __le__(self, other: object):
+        if not isinstance(other, Amount):
+            raise NotImplemented
+        if self.sats <= other.sats:
+            return True
+        else:
+            return False
+
+    def __ge__(self, other: object):
+        if not isinstance(other, Amount):
+            raise NotImplemented
+        if self.sats >= other.sats:
+            return True
+        else:
+            return False
+
+    def __gt__(self, other: object):
+        if not isinstance(other, Amount):
+            raise NotImplemented
+        if self.sats > other.sats:
+            return True
+        else:
+            return False
