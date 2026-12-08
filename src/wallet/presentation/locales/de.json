@@ -25,6 +25,11 @@
   "error": {
     "unknown_command": "Unbekannter Befehl: {command}. Mit 'help' siehst du alle Befehle.",
     "usage": "Falsche Verwendung. Richtig: {usage}",
+    "invalid_username": "Der Benutzername darf nicht leer sein.",
+    "password_too_short": "Das Passwort muss mindestens {min_length} Zeichen lang sein.",
+    "username_taken": "Dieser Benutzername ist bereits vergeben.",
+    "invalid_credentials": "Benutzername oder Passwort falsch.",
+    "account_locked": "Zu viele Fehlversuche. Bitte in {seconds} Sekunden erneut versuchen.",
     "wallet_not_found": "Wallet {name} wurde nicht gefunden.",
     "invalid_amount": "Ungültiger Betrag.",
     "network": "Keine Verbindung zur Blockchain. Bitte Internetverbindung prüfen.",

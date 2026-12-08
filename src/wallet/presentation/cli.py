@@ -4,11 +4,22 @@ from __future__ import annotations
 
 import getpass
 import inspect
+import math
 import sys
 from collections.abc import Callable
 from enum import IntEnum
 
-from wallet.application import AuthService, Session, WalletService
+from wallet.application import (
+    AccountLockedError,
+    AuthError,
+    AuthService,
+    InvalidCredentialsError,
+    InvalidUsernameError,
+    PasswordTooShortError,
+    Session,
+    UsernameTakenError,
+    WalletService,
+)
 from wallet.domain import Amount, Network, Wallet
 from wallet.domain.amount_errors import AmountError
 from wallet.infrastructure import BlockchainError
@@ -71,9 +82,11 @@ class CLI:
             code = self._dispatch(self.start_commands, argv)
             return self._shell() if self._session is not None else code
         except KeyboardInterrupt, EOFError:
-            self._session = None
             print()
             return ExitCode.ABORTED
+        finally:
+            # Egal wie das Programm endet: Schlüssel nicht im Speicher zurücklassen
+            self._close_session()
 
     def _shell(self) -> int:
         while self._session is not None:
@@ -103,6 +116,8 @@ class CLI:
             command(*positional, **flags)
         except _CliError as error:
             return self._fail(str(error), error.code)
+        except AuthError as error:
+            return self._fail(self._auth_message(error))
         except AmountError:
             return self._fail(self._locator.get("error.invalid_amount"))
         except BlockchainError:
@@ -119,6 +134,22 @@ class CLI:
     def _fail(self, message: str, code: ExitCode = ExitCode.ERROR) -> ExitCode:
         print(message, file=sys.stderr)
         return code
+
+    def _auth_message(self, error: AuthError) -> str:
+        # Texte aus der Locale statt str(error), wie bei allen anderen Fehlern
+        match error:
+            case InvalidCredentialsError():
+                return self._locator.get("error.invalid_credentials")
+            case AccountLockedError():
+                return self._locator.get("error.account_locked", seconds=math.ceil(error.remaining_seconds))
+            case PasswordTooShortError():
+                return self._locator.get("error.password_too_short", min_length=error.min_length)
+            case UsernameTakenError():
+                return self._locator.get("error.username_taken")
+            case InvalidUsernameError():
+                return self._locator.get("error.invalid_username")
+            case _:
+                return self._locator.get("error.unexpected")
 
     def _usage(self, command: str) -> _CliError:
         usage = self._locator.get(f"usage.{command}")
@@ -150,8 +181,14 @@ class CLI:
         print(self._locator.get("msg.logged_in", username=username))
 
     def logout(self) -> None:
-        self._session = None
+        self._close_session()
         print(self._locator.get("msg.logged_out"))
+
+    def _close_session(self) -> None:
+        # Session.close() überschreibt den Sitzungsschlüssel und löscht den Masterkey im CryptoService
+        if self._session is not None:
+            self._session.close()
+            self._session = None
 
     def create_wallet(self, name: str, words: str = "12") -> None:
         if words not in ("12", "24"):

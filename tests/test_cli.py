@@ -4,10 +4,18 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from wallet.application import Session
+from wallet.application import (
+    AccountLockedError,
+    AuthError,
+    InvalidCredentialsError,
+    InvalidUsernameError,
+    PasswordTooShortError,
+    Session,
+    UsernameTakenError,
+)
 from wallet.domain import Amount, Network, User, Wallet
 from wallet.domain.amount_errors import InvalidAmountError
-from wallet.infrastructure import NetworkUnavailableError
+from wallet.infrastructure import CryptoService, NetworkUnavailableError
 from wallet.presentation import CLI, Locale
 from wallet.presentation.cli import ExitCode
 
@@ -15,11 +23,21 @@ SEED_WORDS = "abandon ability able about above absent absorb abstract absurd abu
 
 
 @pytest.fixture
-def auth() -> MagicMock:
+def crypto() -> MagicMock:
+    return MagicMock(spec=CryptoService)
+
+
+@pytest.fixture
+def session(crypto: MagicMock) -> Session:
     user = User("alice", b"hash", b"salt")
     user.add_wallet(Wallet("spar", Network.TESTNET, "xpub", "prkey"))
+    return Session(user, bytes(32), crypto)
+
+
+@pytest.fixture
+def auth(session: Session) -> MagicMock:
     auth = MagicMock()
-    auth.login.return_value = Session(user)
+    auth.login.return_value = session
     return auth
 
 
@@ -141,10 +159,52 @@ def test_shell_help_lists_shell_commands(
     assert "send <wallet> <adresse> <betrag>" in capsys.readouterr().out
 
 
-def test_ctrl_c_aborts_and_ends_session(cli: CLI, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_ctrl_c_aborts_and_ends_session(
+    cli: CLI, session: Session, crypto: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr("builtins.input", MagicMock(side_effect=KeyboardInterrupt))
     assert cli.main(["login", "alice"]) == ExitCode.ABORTED
     assert cli._session is None
+    assert not session.is_open
+    crypto.clear_masterkey.assert_called()
+
+
+@pytest.mark.parametrize("lines", [("logout",), ("exit",), ()], ids=["logout", "exit", "strg-d"])
+def test_leaving_shell_closes_session(
+    cli: CLI,
+    session: Session,
+    crypto: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    lines: tuple[str, ...],
+) -> None:
+    feed(monkeypatch, *lines)
+    assert cli.main(["login", "alice"]) == ExitCode.OK
+    assert not session.is_open
+    crypto.clear_masterkey.assert_called()
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (InvalidCredentialsError(), "Benutzername oder Passwort falsch."),
+        (AccountLockedError(12.3), "in 13 Sekunden"),
+        (PasswordTooShortError(12), "mindestens 12 Zeichen"),
+        (UsernameTakenError(), "bereits vergeben"),
+        (InvalidUsernameError(), "darf nicht leer sein"),
+        (AuthError("intern"), "unerwarteter Fehler"),
+    ],
+)
+def test_auth_errors_show_locale_message(
+    cli: CLI,
+    auth: MagicMock,
+    capsys: pytest.CaptureFixture[str],
+    error: AuthError,
+    message: str,
+) -> None:
+    auth.login.side_effect = error
+    assert cli.main(["login", "alice"]) == ExitCode.ERROR
+    assert message in capsys.readouterr().err
+    assert cli._session is None  # keine Shell ohne erfolgreichen Login
 
 
 def test_address_new_creates_address(
