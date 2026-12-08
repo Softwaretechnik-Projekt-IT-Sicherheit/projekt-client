@@ -3,7 +3,7 @@
 Es werden ausschließlich geprüfte Primitive aus `cryptography` verwendet
 (scrypt, HKDF-SHA256, AES-256-GCM) – keine eigene Krypto-Implementierung.
 
-/PND 020/: Weder Passwörter, Salts, Schlüssel noch Klartexte dürfen in Logs oder
+Weder Passwörter, Salts, Schlüssel noch Klartexte dürfen in Logs oder
 Fehlermeldungen gelangen. Dieses Modul loggt nicht und wirft nur Exceptions mit
 allgemeinen Meldungen, die keine geheimen Werte enthalten.
 """
@@ -24,7 +24,7 @@ from wallet.domain import User
 # Lade Environment-Variablen aus .env.crypto
 load_dotenv(".env.crypto")
 
-# --- KDF-Parameter (dokumentiert zu T0005) ------------------------------------
+# --- KDF-Parameter ------------------------------------
 SCRYPT_N = 2**16
 SCRYPT_R = 8
 SCRYPT_P = 1
