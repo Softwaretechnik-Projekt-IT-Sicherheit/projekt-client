@@ -141,7 +141,7 @@ class Database:
         # Get all Transactions for all Addresses in Wallet
         cursor.execute(
             """SELECT t.id, t.txid, t.fee, t.status, t.created_at, at.add_id,
-            t.change_address FROM Transactions t INNER JOIN Address_Transaction at ON
+            t.change_address, t.raw FROM Transactions t INNER JOIN Address_Transaction at ON
             at.trans_id = t.id WHERE at.add_id IN (SELECT id FROM Address WHERE wallet = ?)""",
             (wallet.get_id(),),
         )
@@ -154,6 +154,7 @@ class Database:
                 id_to_address[row[6]],
                 txid=None if row[1] is None else self._crypto.decrypt(row[1], self._crypto.derive_encryption_key()).decode(),
                 id=row[0],
+                raw=None if row[7] is None else self._crypto.decrypt(row[7], self._crypto.derive_encryption_key()).decode(),
             )
             id_to_address[row[5]].add_transaction(transaction)
             id = transaction.get_id()
@@ -190,8 +191,8 @@ class Database:
                 change_address_temp = transaction.get_change_address()
                 if txid_temp is not None and change_address_temp is not None:
                     cursor.execute(
-                        """INSERT INTO Transactions (txid, fee, status, created_at, change_address)
-                         VALUES (?, ?, ?, ?, ?)""",
+                        """INSERT INTO Transactions (txid, fee, status, created_at, change_address, raw)
+                         VALUES (?, ?, ?, ?, ?, ?)""",
                         (
                             None
                             if transaction.get_txid() is None
@@ -203,6 +204,12 @@ class Database:
                             transaction.get_status().value,
                             transaction.get_created_at().timestamp(),
                             None if transaction.get_change_address() is None else change_address_temp.get_id(),
+                            None
+                            if (raw := transaction.get_raw()) is None
+                            else self._crypto.encrypt(
+                                raw.encode(),
+                                self._crypto.derive_encryption_key(),
+                            ),
                         ),
                     )
 
@@ -241,7 +248,7 @@ class Database:
                 if txid_temp is not None and change_temp is not None:
                     cursor.execute(
                         """UPDATE Transactions SET txid = ?, fee = ?, status = ?, created_at = ?,
-                         change_address = ? WHERE id = ?""",
+                         change_address = ?, raw = ? WHERE id = ?""",
                         (
                             self._crypto.encrypt(txid_temp.encode(), self._crypto.derive_encryption_key()),
                             self._crypto.encrypt(
@@ -251,6 +258,12 @@ class Database:
                             transaction.get_status().value,
                             transaction.get_created_at().timestamp(),
                             change_temp.get_id(),
+                            None
+                            if (raw := transaction.get_raw()) is None
+                            else self._crypto.encrypt(
+                                raw.encode(),
+                                self._crypto.derive_encryption_key(),
+                            ),
                             transaction.get_id(),
                         ),
                     )

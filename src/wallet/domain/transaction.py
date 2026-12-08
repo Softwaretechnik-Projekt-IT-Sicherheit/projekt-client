@@ -21,6 +21,7 @@ class Transaction:
     _change_address: Address | None = None
     _status: TxStatus = TxStatus.DRAFT
     _created_at: datetime = field(default_factory=datetime.now)
+    _raw: str | None = None
 
     def __init__(
         self,
@@ -30,6 +31,7 @@ class Transaction:
         change_address: Address,
         txid: str | None = None,
         id: int | None = None,
+        raw: str | None = None,
     ):
         self._fee = fee
         self._status = status
@@ -39,6 +41,7 @@ class Transaction:
         self._change_address = change_address
         self._to_address = list()
         self._amount = list()
+        self._raw = raw
 
     ###############################
     # Getter
@@ -68,6 +71,9 @@ class Transaction:
     def get_created_at(self) -> datetime:
         return self._created_at
 
+    def get_raw(self) -> str | None:
+        return self._raw
+
     #################################
     # Setter
     #################################
@@ -90,3 +96,6 @@ class Transaction:
 
     def set_status(self, status: TxStatus) -> None:
         self._status = status
+
+    def set_raw(self, raw: str) -> None:
+        self._raw = raw

@@ -77,6 +77,7 @@ def create_transaction(create_address) -> Transaction:
         datetime.strptime("2024-06-15 10:30:00", "%Y-%m-%d %H:%M:%S"),
         change,
         "bla bla bla",
+        raw="0100000001c589a1f2d3e4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b000000006b483045022100a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f900220112233445566778899aabbccddeeff00112233445566778899aabbccddeeff0121034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aaffffffff0210270000000000001976a91489abcdefabbaabbaabbaabbaabbaabbaabbaabba88ac40420f00000000001976a9141234567890abcdef1234567890abcdef1234567888ac00000000",
     )
 
 
@@ -208,6 +209,11 @@ def test_transaction_creation(create_transaction) -> None:
     assert trans.get_change_address().get_address() == "bc1qfc26xzrm4s6grnsmdawk9efwe2j7f96za39h75"
     assert trans.get_status() == TxStatus.DRAFT
     assert trans.get_created_at() == datetime.strptime("2024-06-15 10:30:00", "%Y-%m-%d %H:%M:%S")
+    assert trans.get_raw() == (
+        "0100000001c589a1f2d3e4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b000000006b483045022100a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f"
+        "900220112233445566778899aabbccddeeff00112233445566778899aabbccddeeff0121034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aaffffffff0210270000"
+        "000000001976a91489abcdefabbaabbaabbaabbaabbaabbaabbaabba88ac40420f00000000001976a9141234567890abcdef1234567890abcdef1234567888ac00000000"
+    )
 
 
 def test_transaction_setter(create_transaction, create_address) -> None:
@@ -223,6 +229,16 @@ def test_transaction_setter(create_transaction, create_address) -> None:
     assert trans.get_change_address() == create_address
     trans.set_status(TxStatus.BROADCAST)
     assert trans.get_status() == TxStatus.BROADCAST
+    trans.set_raw(
+        "0100000001c589a1f2d3e4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b000000006b483045022100a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f"
+        "900220112233445566778899aabbccddeeff00112233445566778899aabbccddeeff0121034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aaffffffff0210270000"
+        "000000001976a91489abcdefabbaabbaabbaabbaabbaabbaabbaabba88ac40420f00000000001976a9141234567890abcdef1234567890abcdef1234567888ac00000000"
+    )
+    assert trans.get_raw() == (
+        "0100000001c589a1f2d3e4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b000000006b483045022100a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e"
+        "8f900220112233445566778899aabbccddeeff00112233445566778899aabbccddeeff0121034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aaffffffff021027"
+        "0000000000001976a91489abcdefabbaabbaabbaabbaabbaabbaabbaabba88ac40420f00000000001976a9141234567890abcdef1234567890abcdef1234567888ac00000000"
+    )
 
     trans.add_to_address("Addresse 1", Amount.from_str("0,010"))
     trans.add_to_address("Addresse 2", Amount.from_str("0,011"))
