@@ -6,6 +6,7 @@
   "prompt": {
     "shell": "{username}> ",
     "password": "Passwort: ",
+    "password_repeat": "Passwort wiederholen: ",
     "mnemonic": "Wiederherstellungsphrase: ",
     "confirm": "{question} Zum Bestätigen JA eingeben: "
   },
@@ -27,6 +28,7 @@
     "usage": "Falsche Verwendung. Richtig: {usage}",
     "login_required": "Der Befehl {command} ist erst nach der Anmeldung verfügbar. Anmelden mit: {usage}",
     "invalid_username": "Der Benutzername darf nicht leer sein.",
+    "confirmation_mismatch": "Die Passwörter stimmen nicht überein. Bitte register erneut ausführen.",
     "min_length": "Das Passwort muss mindestens {min_length} Zeichen lang sein.",
     "username_taken": "Dieser Benutzername ist bereits vergeben.",
     "invalid_credentials": "Benutzername oder Passwort falsch.",

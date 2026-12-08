@@ -181,7 +181,11 @@ class CLI:
         return wallet
 
     def register(self, username: str) -> None:
-        self._auth.register(username, self._ask_password())
+        password = self._ask_password()
+        # Zweimal abfragen: ein Tippfehler würde den Zugang zu den Wallets dauerhaft sperren
+        if self._ask_password("prompt.password_repeat") != password:
+            raise _CliError(self._locator.get("error.confirmation_mismatch"))
+        self._auth.register(username, password)
         print(self._locator.get("msg.registered", username=username))
 
     def login(self, username: str) -> None:
@@ -241,6 +245,6 @@ class CLI:
         # Nur die exakte Eingabe "JA" bestätigt; "ja", "j" oder leer brechen ab
         return input(self._locator.get("prompt.confirm", question=prompt)) == "JA"
 
-    def _ask_password(self) -> str:
+    def _ask_password(self, prompt: str = "prompt.password") -> str:
         # getpass: keine Anzeige im Terminal, landet nicht in der Shell-Historie
-        return getpass.getpass(self._locator.get("prompt.password"))
+        return getpass.getpass(self._locator.get(prompt))

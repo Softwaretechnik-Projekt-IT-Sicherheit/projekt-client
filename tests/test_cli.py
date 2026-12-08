@@ -111,6 +111,25 @@ def test_register_uses_hidden_password(cli: CLI, auth: MagicMock, capsys: pytest
     assert "geheim" not in capsys.readouterr().out
 
 
+def test_register_asks_password_twice(cli: CLI, monkeypatch: pytest.MonkeyPatch) -> None:
+    prompts: list[str] = []
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": prompts.append(prompt) or "geheim")
+    assert cli.main(["register", "alice"]) == ExitCode.OK
+    assert prompts == ["Passwort: ", "Passwort wiederholen: "]
+
+
+def test_register_rejects_mismatching_passwords(
+    cli: CLI, auth: MagicMock, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    answers = iter(["geheim-eins", "geheim-zwei"])
+    monkeypatch.setattr("getpass.getpass", lambda _prompt="": next(answers))
+    assert cli.main(["register", "alice"]) == ExitCode.ERROR
+    out, err = capsys.readouterr()
+    assert "stimmen nicht überein" in err
+    assert "geheim" not in out + err
+    auth.register.assert_not_called()
+
+
 @pytest.mark.parametrize(
     ("error", "message"),
     [
