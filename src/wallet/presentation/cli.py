@@ -103,15 +103,23 @@ class CLI:
 
     def _dispatch(self, commands: dict[str, Callable[..., None]], words: list[str]) -> ExitCode:
         name, *args = words
-        # "--new" wird zu new=True, alles andere sind Positionsargumente
+        # Wörter mit "--" sind Flags, alle anderen Positionsargumente:
+        #   ["spar", "--new"]  ->  positional=["spar"], flags={"new": True}
+        # Beim Aufruf wird daraus command("spar", new=True).
         flags = {arg.removeprefix("--"): True for arg in args if arg.startswith("--")}
         positional = [arg for arg in args if not arg.startswith("--")]
         try:
             command = commands.get(name)
             if command is None:
                 raise self._not_available(name)
+            signature = inspect.signature(command)
+            # Flags dürfen nur Schalter (Parameter mit bool-Default) setzen, sonst würde z.B.
+            # "address --name" den Wallet-Namen auf True setzen
+            switches = {p.name for p in signature.parameters.values() if isinstance(p.default, bool)}
+            if not flags.keys() <= switches:
+                raise self._usage(name)
             try:
-                inspect.signature(command).bind(*positional, **flags)
+                signature.bind(*positional, **flags)
             except TypeError:
                 raise self._usage(name) from None
             command(*positional, **flags)
@@ -128,7 +136,7 @@ class CLI:
         except EOFError:
             raise  # wie Strg+C: Abbruch, wird in main behandelt
         except Exception:
-            # Nie str(e) oder Stacktrace ausgeben: könnte Seeds oder Passwörter enthalten (/PND 020/)
+            # Nie str(e) oder Stacktrace ausgeben: könnte Seeds oder Passwörter enthalten
             return self._fail(self._locator.get("error.unexpected"))
         return ExitCode.OK
 

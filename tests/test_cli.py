@@ -1,4 +1,4 @@
-"""Tests für das CLI-Grundgerüst: Registry, Shell, Bestätigung, Fehlerbehandlung (T0020)."""
+"""Tests für das CLI-Grundgerüst: Registry, Shell, Bestätigung, Fehlerbehandlung."""
 
 from unittest.mock import MagicMock
 
@@ -246,6 +246,29 @@ def test_address_new_creates_address(
     feed(monkeypatch, "address spar --new")
     cli.main(["login", "alice"])
     assert "tb1qneu" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("line", "usage"),
+    [
+        ("address --name", "address <wallet> [--new]"),
+        ("balance --name", "balance <wallet>"),
+        ("create spar --words", "create <wallet> [12|24]"),
+        ("send --name --to --amount", "send <wallet> <adresse> <betrag>"),
+    ],
+)
+def test_flags_only_set_switches(
+    cli: CLI,
+    wallets: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    line: str,
+    usage: str,
+) -> None:
+    feed(monkeypatch, line)
+    cli.main(["login", "alice"])
+    assert usage in capsys.readouterr().err
+    assert not wallets.method_calls  # kein Service-Aufruf mit True als Name/Adresse/Betrag
 
 
 def test_create_rejects_invalid_word_count(cli: CLI, wallets: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
