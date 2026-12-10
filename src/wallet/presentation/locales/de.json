@@ -1,16 +1,68 @@
 {
+  "app": {
+    "help_title": "Bitcoin Hot Wallet – verfügbare Befehle:",
+    "version_unknown": "unbekannt"
+  },
+  "prompt": {
+    "shell": "{username}> ",
+    "password": "Passwort: ",
+    "password_repeat": "Passwort wiederholen: ",
+    "mnemonic": "Wiederherstellungsphrase: ",
+    "confirm": "{question} Zum Bestätigen JA eingeben: "
+  },
+  "msg": {
+    "registered": "Benutzer {username} wurde angelegt.",
+    "logged_in": "Angemeldet als {username}. Mit 'help' siehst du alle Befehle.",
+    "logged_out": "Abgemeldet.",
+    "wallet_created": "Wallet {name} wurde erstellt.",
+    "mnemonic": "Notiere diese Wiederherstellungsphrase offline. Sie wird nicht erneut angezeigt:\n{mnemonic}",
+    "wallet_restored": "Wallet {name} wurde wiederhergestellt.",
+    "address": "Empfangsadresse: {address}",
+    "balance": "Kontostand: {btc} BTC",
+    "send_question": "{btc} BTC an {to} senden (Gebühr: {fee} BTC)?",
+    "sent": "Transaktion gesendet: {txid}",
+    "aborted": "Abgebrochen."
+  },
   "error": {
-    "unknown_command": "Unbekannter Befehl: {command}"
+    "unknown_command": "Unbekannter Befehl: {command}. Mit 'help' siehst du alle Befehle.",
+    "usage": "Falsche Verwendung. Richtig: {usage}",
+    "login_required": "Der Befehl {command} ist erst nach der Anmeldung verfügbar. Anmelden mit: {usage}",
+    "invalid_username": "Der Benutzername darf nicht leer sein.",
+    "confirmation_mismatch": "Die Passwörter stimmen nicht überein. Bitte register erneut ausführen.",
+    "min_length": "Das Passwort muss mindestens {min_length} Zeichen lang sein.",
+    "username_taken": "Dieser Benutzername ist bereits vergeben.",
+    "invalid_credentials": "Benutzername oder Passwort falsch.",
+    "account_locked": "Zu viele Fehlversuche. Bitte in {seconds} Sekunden erneut versuchen.",
+    "wallet_not_found": "Wallet {name} wurde nicht gefunden.",
+    "invalid_amount": "Ungültiger Betrag.",
+    "network": "Keine Verbindung zur Blockchain. Bitte Internetverbindung prüfen.",
+    "not_available": "Diese Funktion ist noch nicht verfügbar.",
+    "unexpected": "Ein unerwarteter Fehler ist aufgetreten."
+  },
+  "usage": {
+    "help": "help",
+    "register": "register <benutzername>",
+    "login": "login <benutzername>",
+    "exit": "exit",
+    "create": "create <wallet> [12|24]",
+    "restore": "restore <wallet>",
+    "address": "address <wallet> [--new]",
+    "balance": "balance <wallet>",
+    "send": "send <wallet> <adresse> <betrag>",
+    "history": "history <wallet>",
+    "logout": "logout"
   },
   "help": {
+    "help": "Zeigt diese Hilfe an.",
     "register": "Registriert einen neuen Benutzer. Das Passwort wird verdeckt abgefragt.",
-    "login": "Meldet einen Benutzer an. Das Passwort wird verdeckt abgefragt.",
-    "create_wallet": "Erstellt ein neues Wallet mit dem angegebenen Namen. Optional: Anzahl der Wörter der Wiederherstellungsphrase (Standard: 12).",
-    "restore_wallet": "Stellt ein Wallet aus seiner Wiederherstellungsphrase wieder her.",
-    "show_address": "Zeigt die Empfangsadresse eines Wallets an. Optional wird eine neue Adresse erzeugt.",
-    "show_balance": "Zeigt den Kontostand eines Wallets an.",
-    "show_transactions": "Zeigt Transaktionen an.",
-    "create_transactions": "Erstellt eine neue Transaktion.",
-    "send": "Sendet einen Betrag von einem Wallet an eine Bitcoin-Adresse. Vor dem Senden wird eine Bestätigung abgefragt."
+    "login": "Meldet einen Benutzer an und startet die Wallet-Shell. Das Passwort wird verdeckt abgefragt.",
+    "exit": "Meldet ab und beendet das Programm.",
+    "create": "Erstellt ein neues Wallet. Optional: Anzahl der Wörter der Wiederherstellungsphrase (Standard: 12).",
+    "restore": "Stellt ein Wallet aus seiner Wiederherstellungsphrase wieder her. Die Phrase wird verdeckt abgefragt.",
+    "address": "Zeigt die Empfangsadresse eines Wallets an. Mit --new wird eine neue Adresse erzeugt.",
+    "balance": "Zeigt den Kontostand eines Wallets an.",
+    "send": "Sendet einen Betrag in BTC an eine Bitcoin-Adresse. Vor dem Senden wird eine Bestätigung abgefragt.",
+    "history": "Zeigt die Transaktionen eines Wallets an.",
+    "logout": "Meldet den Benutzer ab."
   }
 }
