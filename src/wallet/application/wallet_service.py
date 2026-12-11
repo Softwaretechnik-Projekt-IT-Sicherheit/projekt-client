@@ -9,10 +9,11 @@ from wallet.domain.transaction import Transaction
 from wallet.domain.wallet import Wallet
 from wallet.infrastructure.blockchain_client import BlockchainClient
 from wallet.infrastructure.database import Database
-from wallet.infrastructure.key_manager import RECEIVE_CHAIN, KeyManager
+from wallet.infrastructure.key_manager import CHANGE_CHAIN, RECEIVE_CHAIN, KeyManager
 
 ALLOWED_WORD_COUNTS = (12, 24)
 FIRST_ADDRESS_INDEX = 0
+
 
 class WalletService:
     def __init__(
@@ -85,6 +86,12 @@ class WalletService:
         for address in addresses:
             w.add_address(address)
 
+        self._chain.get_transactions(w.get_addresses())
+
+        session.user.add_wallet(w)
+        self._db.save_wallet(session.user)
+        return w
+
     def new_address(self, session: Session, wallet: Wallet, change: bool = False) -> Address:
         raise NotImplementedError
 
@@ -98,21 +105,20 @@ class WalletService:
             while nothing_found < gap_limit:
                 address = self._keys.derive_address(wallet.get_xpub(), search_chain, address_counter)
                 if self._chain.has_history(address):
-                    addresses.append(Address(
-                        address, 
-                        self._chain.get_balances([address])[address], 
-                        datetime.now(), 
-                        self._keys.derive_private_key(wallet.get_xpub(), search_chain, address_counter),
-                        search_chains[search_chain],
-                    ))
+                    addresses.append(
+                        Address(
+                            address,
+                            self._chain.get_balances([address])[address],
+                            datetime.now(),
+                            self._keys.derive_private_key(wallet.get_xpub(), search_chain, address_counter),
+                            search_chains[search_chain],
+                        ),
+                    )
                     nothing_found = 0
                 else:
                     nothing_found += 1
                 address_counter += 1
         return addresses
-
-        
-
 
     def get_balance(self, session: Session, wallet: Wallet) -> Amount:
         raise NotImplementedError
