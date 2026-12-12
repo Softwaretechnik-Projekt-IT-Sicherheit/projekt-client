@@ -20,6 +20,7 @@ def create_database() -> Database:
     crys = CryptoService()
     crys.set_masterkey("Ich bin dumm", crys.generate_salt())
     db = Database(":memory:", crys)
+    # db = Database("/home/jonas/test.db", crys)
     # create Databasestructor in memory
     apply_migrations(db._conn)
     return db
@@ -116,6 +117,7 @@ def test_saving_and_loading(create_database):
 
     a1.add_transaction(t1)
     t1.add_to_address("1AUXNskqF3n3xmWNNQTLxa3WGDgXCekipg", Amount.from_str("0,10"))
+    t1.add_from_address(a1.get_address(), Amount.from_str("0,101"))
 
     t2 = Transaction(
         Amount.from_str("0,002"),
@@ -128,6 +130,8 @@ def test_saving_and_loading(create_database):
     a1.add_transaction(t2)
     a3.add_transaction(t2)
     t2.add_to_address("189ucFbJhXth3r3hQyQ2heH5NxeN5qbtvH", Amount.from_str("0,12"))
+    t2.add_from_address(a1.get_address(), Amount.from_str("0,061"))
+    t2.add_from_address(a3.get_address(), Amount.from_str("0,061"))
 
     t3 = Transaction(
         Amount.from_str("0,003"),
@@ -140,6 +144,7 @@ def test_saving_and_loading(create_database):
     a2.add_transaction(t3)
     t3.add_to_address("18o4qdkMHFrN5Z7Nq5BRkUqo7oWkHWSAUP", Amount.from_str("0,20"))
     t3.add_to_address("1258Gyo9qUWdC3MP4sjxiTFWttPuqZmwm9", Amount.from_str("0,22"))
+    t3.add_from_address(a2.get_address(), Amount.from_str("0,423"))
 
     t4 = Transaction(
         Amount.from_str("0,004"),
@@ -151,8 +156,9 @@ def test_saving_and_loading(create_database):
 
     a4.add_transaction(t4)
     t4.add_to_address("1612hpcx7xuBry5o3ydrC7P4Dccv1jM4hH", Amount.from_str("0,15"))
+    t4.add_from_address(a4.get_address(), Amount.from_str("0,154"))
 
-    for i in range(2):  # Two Times, because once without and once with id set
+    for _k in range(2):  # Two Times, because once without and once with id set
         db.save_user(user)
         assert user.get_id() == 1
         assert w1.get_id() is not None
@@ -223,7 +229,7 @@ def test_saving_and_loading(create_database):
                         assert i._updated_at == j._updated_at
                         assert i._refund_address == j._refund_address
 
-                        # Counter to proov that alle transactions mathes
+                        # Counter to proov that alle transactions matches
                         counter = 0
                         for first_transaction in i.get_transactions():
                             for second_transaction in j.get_transactions():
@@ -231,11 +237,20 @@ def test_saving_and_loading(create_database):
                                     counter += 1
                                     assert first_transaction._txid == second_transaction._txid
                                     assert set(first_transaction._to_address) == set(second_transaction._to_address)
+                                    assert set(first_transaction._from_address) == set(second_transaction._from_address)
 
                                     for m in first_transaction.get_to_address():
                                         assert (
                                             first_transaction._amount[first_transaction._to_address.index(m)].to_btc()
                                             == second_transaction._amount[second_transaction._to_address.index(m)].to_btc()
+                                        )
+
+                                    for m in first_transaction.get_from_address():
+                                        assert (
+                                            first_transaction._from_amount[first_transaction._from_address.index(m)].to_btc()
+                                            == second_transaction._from_amount[
+                                                second_transaction._from_address.index(m)
+                                            ].to_btc()
                                         )
                                     assert first_transaction._fee.to_btc() == second_transaction._fee.to_btc()
                                     if first_transaction._change_address is None:
