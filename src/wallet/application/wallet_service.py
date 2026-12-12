@@ -9,7 +9,7 @@ from wallet.domain.transaction import Transaction
 from wallet.domain.wallet import Wallet
 from wallet.infrastructure.blockchain_client import BlockchainClient
 from wallet.infrastructure.database import Database
-from wallet.infrastructure.key_manager import RECEIVE_CHAIN, KeyManager
+from wallet.infrastructure.key_manager import CHANGE_CHAIN, RECEIVE_CHAIN, KeyManager
 
 ALLOWED_WORD_COUNTS = (12, 24)
 FIRST_ADDRESS_INDEX = 0
@@ -62,13 +62,64 @@ class WalletService:
         return wallet, mnemonic
 
     def restore_wallet(self, session: Session, name: str, mnemonic: str, network: Network) -> Wallet:
-        raise NotImplementedError
+        if network is not Network.TESTNET:
+            raise ValueError("Nur Testnet erlaubt")
+
+        if not self._keys.validate_mnemonic(mnemonic):
+            raise ValueError("Ungültige Mnemonic")
+
+        name = name.strip()
+        if not name:
+            raise ValueError("Name darf nicht leer sein")
+        if session.user.get_wallet(name) is not None:
+            raise ValueError(f"Wallet mit Name '{name}' existiert bereits")
+
+        # Create Wallet
+        xpub = self._keys.derive_xpub(mnemonic, network)
+        xprv = self._keys.derive_xprv(mnemonic, network)
+
+        w = Wallet(name, network, xpub, xprv)
+
+        # Search Addresses
+        addresses = self.discover_addresses(session, w)
+
+        for address in addresses:
+            w.add_address(address)
+            w.increment_index()
+
+        self._chain.get_transactions(w.get_addresses())
+
+        session.user.add_wallet(w)
+        self._db.save_user(session.user)
+        return w
 
     def new_address(self, session: Session, wallet: Wallet, change: bool = False) -> Address:
         raise NotImplementedError
 
     def discover_addresses(self, session: Session, wallet: Wallet, gap_limit: int = 20) -> list[Address]:
-        raise NotImplementedError
+        addresses = list()
+        search_chains = {RECEIVE_CHAIN: False, CHANGE_CHAIN: True}
+        # Loop until gap_limit times unused address was found
+        for search_chain in search_chains:
+            address_counter = 0
+            nothing_found = 0
+            while nothing_found < gap_limit:
+                address = self._keys.derive_address(wallet.get_xpub(), search_chain, address_counter)
+                if self._chain.has_history(address):
+                    addresses.append(
+                        Address(
+                            address,
+                            self._chain.get_balances([address])[address],
+                            datetime.now(),
+                            self._keys.derive_private_key(wallet.get_prkey(), search_chain, address_counter),
+                            search_chains[search_chain],
+                        ),
+                    )
+                    nothing_found = 0
+                else:
+                    nothing_found += 1
+                address_counter += 1
+        return addresses
 
     def get_balance(self, session: Session, wallet: Wallet) -> Amount:
         raise NotImplementedError

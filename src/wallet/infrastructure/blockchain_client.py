@@ -3,12 +3,14 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from typing import Any, Protocol
 
 import requests
 from bitcoinlib.services.services import Service, ServiceError
+from bitcoinlib.values import Value
 
-from wallet.domain import Amount, Network, Utxo
+from wallet.domain import Address, Amount, Network, Transaction, TxStatus, Utxo
 from wallet.infrastructure.blockchain_errors import NetworkUnavailableError
 
 DEFAULT_TIMEOUT_S = 10
@@ -16,6 +18,9 @@ DEFAULT_TIMEOUT_S = 10
 
 DEFAULT_MAX_ERRORS = 3
 """Anzahl fehlerhafter Provider, nach der eine Anfrage abgebrochen wird."""
+
+CONFIRMATION_COUNT = 3
+"""Number of Blocks after Transaction, to see Transaction as Confirmed"""
 
 # bitcoinlib loggt jeden ServiceError auf ERROR-Level; das würde die CLI überfluten
 # Die Fehler kommen stattdessen als NetworkUnavailableError beim Aufrufer an
@@ -108,6 +113,50 @@ class BlockchainClient:
         service = self._get_service()
         with _network_errors():
             return len(service.gettransactions(address, limit=1)) > 0
+
+    def get_transactions(self, addresses: list[Address]) -> None:
+        transactions: dict[str, Transaction] = dict()
+        service = self._get_service()
+        for address in addresses:
+            for t in service.gettransactions(address.get_address(), limit=20):
+                if t.txid not in transactions:
+                    fee = Value.from_satoshi(t.fee, network=t.network)
+                    fee = fee.str_unit()  # ends on " BTC"
+                    fee = Amount.from_str(fee.split()[0])
+                    change = [o.address for o in t.outputs if o.change]
+                    change_addr = change[0] if change else None
+                    change_address = None
+                    if change_addr is not None:
+                        for addr in addresses:
+                            if addr.get_address() == change_addr:
+                                change_address = addr
+                                break
+
+                    transactions[t.txid] = Transaction(
+                        fee,
+                        TxStatus.CONFIRMED if (t.confirmations or 0) > CONFIRMATION_COUNT else TxStatus.BROADCAST,
+                        t.date if t.date is not None else datetime.now(),  # Best Time we get
+                        change_address,
+                        t.txid,
+                    )
+
+                    for a in addresses:
+                        if a.get_address() in [o.address for o in t.inputs] or a.get_address() in [
+                            o.address for o in t.outputs
+                        ]:
+                            a.add_transaction(transactions[t.txid])
+
+                    for a in [o for o in t.outputs]:
+                        value = Value.from_satoshi(a.value, network=t.network)
+                        value = value.str_unit()  # ends on " BTC"
+                        value = Amount.from_str(value.split()[0])
+                        transactions[t.txid].add_to_address(a.address, value)
+
+                    for a in [o for o in t.inputs]:
+                        value = Value.from_satoshi(a.value, network=t.network)
+                        value = value.str_unit()  # ends on " BTC"
+                        value = Amount.from_str(value.split()[0])
+                        transactions[t.txid].add_from_address(a.address, value)
 
     def broadcast(self, raw_hex: str) -> str:
         raise NotImplementedError
