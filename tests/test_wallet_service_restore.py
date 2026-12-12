@@ -7,6 +7,8 @@ from wallet.application import Session, TransactionValidator, WalletService
 from wallet.domain import Network, User
 from wallet.infrastructure import BlockchainClient, CryptoService, Database, KeyManager
 
+pytestmark = pytest.mark.testnet
+
 MNEMONIC = "snack gym vault endless absorb ticket gadget cause hover chuckle never empty"
 # Bitcoins should be send back to tb1qerzrlxcfu24davlur5sqmgzzgsal6wusda40er
 
