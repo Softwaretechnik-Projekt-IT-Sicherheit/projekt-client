@@ -231,6 +231,13 @@ def test_transaction_setter(create_transaction, create_address) -> None:
     assert trans.get_amount()[0].to_btc() == "0.01000000"
     assert trans.get_amount()[1].to_btc() == "0.01100000"
 
+    trans.add_from_address("Address 3", Amount.from_str("0,012"))
+    trans.add_from_address("Address 4", Amount.from_str("0,014"))
+
+    assert trans.get_from_address() == ["Address 3", "Address 4"]
+    assert trans.get_from_amount()[0].to_btc() == "0.01200000"
+    assert trans.get_from_amount()[1].to_btc() == "0.01400000"
+
 
 def test_address_add_transaction(create_address, create_transaction) -> None:
     address = create_address

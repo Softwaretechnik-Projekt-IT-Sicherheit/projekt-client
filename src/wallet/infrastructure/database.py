@@ -12,6 +12,9 @@ from wallet.domain.user import User
 from wallet.domain.wallet import Wallet
 from wallet.infrastructure.crypto_service import CryptoService
 
+FROM_ADDRESS = 1
+TO_ADDRESS = 0
+
 
 class Database:
     # Init Database Connection
@@ -162,18 +165,26 @@ class Database:
 
         # Get all to_address
         cursor.execute(
-            """SELECT trans_id, address, amount FROM Target_Addresses
+            """SELECT trans_id, address, amount, from_to FROM Target_Addresses
             WHERE trans_id IN (SELECT value FROM json_each(?))""",
             (json.dumps(list(id_to_transaction.keys())),),
         )
 
         for row in cursor:
-            id_to_transaction[int(row[0])].add_to_address(
-                self._crypto.decrypt(row[1], self._crypto.derive_encryption_key()).decode(),
-                Amount.from_str(
-                    self._crypto.decrypt(row[2], self._crypto.derive_encryption_key()).decode(),
-                ),
-            )
+            if row[3] == TO_ADDRESS:
+                id_to_transaction[int(row[0])].add_to_address(
+                    self._crypto.decrypt(row[1], self._crypto.derive_encryption_key()).decode(),
+                    Amount.from_str(
+                        self._crypto.decrypt(row[2], self._crypto.derive_encryption_key()).decode(),
+                    ),
+                )
+            elif row[3] == FROM_ADDRESS:
+                id_to_transaction[int(row[0])].add_from_address(
+                    self._crypto.decrypt(row[1], self._crypto.derive_encryption_key()).decode(),
+                    Amount.from_str(
+                        self._crypto.decrypt(row[2], self._crypto.derive_encryption_key()).decode(),
+                    ),
+                )
 
         cursor.close()
 
@@ -223,12 +234,29 @@ class Database:
                     # Add all to_addresses
                     for to_address, amount in zip(transaction.get_to_address(), transaction.get_amount(), strict=True):
                         cursor.execute(
-                            """INSERT INTO Target_Addresses (address, amount, trans_id)
-                             VALUES (?, ?, ?)""",
+                            """INSERT INTO Target_Addresses (address, amount, trans_id, from_to)
+                             VALUES (?, ?, ?, ?)""",
                             (
                                 self._crypto.encrypt(to_address.encode(), self._crypto.derive_encryption_key()),
                                 self._crypto.encrypt(amount.to_btc().encode(), self._crypto.derive_encryption_key()),
                                 id,
+                                TO_ADDRESS,
+                            ),
+                        )
+                    self._conn.commit()
+
+                    # Add all from_addresses
+                    for from_address, amount in zip(
+                        transaction.get_from_address(), transaction.get_from_amount(), strict=True
+                    ):
+                        cursor.execute(
+                            """INSERT INTO Target_Addresses (address, amount, trans_id, from_to)
+                             VALUES (?, ?, ?, ?)""",
+                            (
+                                self._crypto.encrypt(from_address.encode(), self._crypto.derive_encryption_key()),
+                                self._crypto.encrypt(amount.to_btc().encode(), self._crypto.derive_encryption_key()),
+                                id,
+                                FROM_ADDRESS,
                             ),
                         )
                     self._conn.commit()
@@ -257,36 +285,57 @@ class Database:
 
                     # Get all saved to_addresses of Transaction
                     cursor.execute(
-                        "SELECT id, address, amount FROM Target_Addresses WHERE trans_id = ?",
+                        "SELECT id, address, amount, from_to FROM Target_Addresses WHERE trans_id = ?",
                         (transaction.get_id(),),
                     )
                     # Used to find out which to_addresses are new and old
                     targets_in_database = set()
+                    from_in_database = set()
 
                     for row in cursor.fetchall():
-                        try:
-                            location = transaction.get_to_address().index(row[1])
-                            if transaction.get_amount()[location].to_btc() != row[2]:
+                        if row[3] == TO_ADDRESS:  # to_address
+                            try:
+                                location = transaction.get_to_address().index(row[1])
+                                if transaction.get_amount()[location].to_btc() != row[2]:
+                                    cursor.execute(
+                                        "UPDATE Target_Addresses SET amount = ? WHERE id = ?",
+                                        (
+                                            transaction.get_amount()[location].to_btc(),
+                                            row[0],
+                                        ),
+                                    )
+                                    self._conn.commit()
+                                targets_in_database.add(transaction.get_to_address()[location])
+                            except ValueError:
                                 cursor.execute(
-                                    "UPDATE Target_Addresses SET amount = ? WHERE id = ?",
-                                    (
-                                        transaction.get_amount()[location].to_btc(),
-                                        row[0],
-                                    ),
+                                    "DELETE FROM Target_Addresses WHERE id = ?",
+                                    (row[0],),
                                 )
                                 self._conn.commit()
-                            targets_in_database.add(transaction.get_to_address()[location])
-                        except ValueError:
-                            cursor.execute(
-                                "DELETE FROM Target_Addresses WHERE id = ?",
-                                (row[0],),
-                            )
-                            self._conn.commit()
+                        elif row[3] == FROM_ADDRESS:  # from_address
+                            try:
+                                location = transaction.get_from_address().index(row[1])
+                                if transaction.get_from_amount()[location].to_btc() != row[2]:
+                                    cursor.execute(
+                                        "UPDATE Target_Addresses SET amount = ? WHERE id = ?",
+                                        (
+                                            transaction.get_from_amount()[location].to_btc(),
+                                            row[0],
+                                        ),
+                                    )
+                                    self._conn.commit()
+                                from_in_database.add(transaction.get_from_address()[location])
+                            except ValueError:
+                                cursor.execute(
+                                    "DELETE FROM Target_Addresses WHERE id = ?",
+                                    (row[0],),
+                                )
+                                self._conn.commit()
 
                     for to_address in set(transaction.get_to_address()) - targets_in_database:
                         cursor.execute(
-                            """INSERT INTO Target_Addresses (trans_id, address, amount)
-                             VALUES (?, ?, ?)""",
+                            """INSERT INTO Target_Addresses (trans_id, address, amount, from_to)
+                             VALUES (?, ?, ?, ?)""",
                             (
                                 transaction.get_id(),
                                 self._crypto.encrypt(to_address.encode(), self._crypto.derive_encryption_key()),
@@ -296,6 +345,25 @@ class Database:
                                     .encode(),
                                     self._crypto.derive_encryption_key(),
                                 ),
+                                TO_ADDRESS,
+                            ),
+                        )
+                        self._conn.commit()
+
+                    for from_address in set(transaction.get_from_address()) - from_in_database:
+                        cursor.execute(
+                            """INSERT INTO Target_Addresses (trans_id, address, amount, from_to)
+                             VALUES (?, ?, ?, ?)""",
+                            (
+                                transaction.get_id(),
+                                self._crypto.encrypt(from_address.encode(), self._crypto.derive_encryption_key()),
+                                self._crypto.encrypt(
+                                    transaction.get_from_amount()[transaction.get_from_address().index(from_address)]
+                                    .to_btc()
+                                    .encode(),
+                                    self._crypto.derive_encryption_key(),
+                                ),
+                                FROM_ADDRESS,
                             ),
                         )
                         self._conn.commit()

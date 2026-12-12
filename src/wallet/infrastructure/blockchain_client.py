@@ -11,7 +11,7 @@ from bitcoinlib.services.services import Service, ServiceError
 from bitcoinlib.values import Value
 
 from wallet.domain import Address, Amount, Network, Transaction, TxStatus, Utxo
-from wallet.infrastructure.blockchain_errors import NetworkUnavailableError, NoChangeAddressError
+from wallet.infrastructure.blockchain_errors import NetworkUnavailableError
 
 DEFAULT_TIMEOUT_S = 10
 """Timeout pro HTTP-Anfrage an einen Provider (Sekunden)."""
@@ -121,8 +121,8 @@ class BlockchainClient:
             for t in service.gettransactions(address.get_address(), limit=20):
                 if t.txid not in transactions:
                     fee = Value.from_satoshi(t.fee, network=t.network)
-                    fee = fee.str()  # ends on " BTC"
-                    fee = Amount.from_str(fee[:-4])
+                    fee = fee.str_unit()  # ends on " BTC"
+                    fee = Amount.from_str(fee.split()[0])
                     change = [o.address for o in t.outputs if o.change]
                     change_addr = change[0] if change else None
                     change_address = None
@@ -131,8 +131,6 @@ class BlockchainClient:
                             if addr.get_address() == change_addr:
                                 change_address = addr
                                 break
-                    if change_address is None:
-                        raise NoChangeAddressError()
 
                     transactions[t.txid] = Transaction(
                         fee,
@@ -143,14 +141,22 @@ class BlockchainClient:
                     )
 
                     for a in addresses:
-                        if a.get_address() in [o.address for o in t.inputs]:
+                        if a.get_address() in [o.address for o in t.inputs] or a.get_address() in [
+                            o.address for o in t.outputs
+                        ]:
                             a.add_transaction(transactions[t.txid])
 
                     for a in [o for o in t.outputs]:
                         value = Value.from_satoshi(a.value, network=t.network)
-                        value = value.str()  # ends on " BTC"
-                        value = Amount.from_str(value[:-4])
+                        value = value.str_unit()  # ends on " BTC"
+                        value = Amount.from_str(value.split()[0])
                         transactions[t.txid].add_to_address(a.address, value)
+
+                    for a in [o for o in t.inputs]:
+                        value = Value.from_satoshi(a.value, network=t.network)
+                        value = value.str_unit()  # ends on " BTC"
+                        value = Amount.from_str(value.split()[0])
+                        transactions[t.txid].add_from_address(a.address, value)
 
     def broadcast(self, raw_hex: str) -> str:
         raise NotImplementedError

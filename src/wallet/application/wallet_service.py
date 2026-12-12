@@ -85,11 +85,12 @@ class WalletService:
 
         for address in addresses:
             w.add_address(address)
+            w.increment_index()
 
         self._chain.get_transactions(w.get_addresses())
 
         session.user.add_wallet(w)
-        self._db.save_wallet(session.user)
+        self._db.save_user(session.user)
         return w
 
     def new_address(self, session: Session, wallet: Wallet, change: bool = False) -> Address:
@@ -110,7 +111,7 @@ class WalletService:
                             address,
                             self._chain.get_balances([address])[address],
                             datetime.now(),
-                            self._keys.derive_private_key(wallet.get_xpub(), search_chain, address_counter),
+                            self._keys.derive_private_key(wallet.get_prkey(), search_chain, address_counter),
                             search_chains[search_chain],
                         ),
                     )
