@@ -74,6 +74,12 @@ class BlockchainClient:
                 self._service = self._service_factory()
         return self._service
 
+    def _get_btc_str(self, fee_int: int, network: Network) -> Amount:
+        value = Value.from_satoshi(fee_int, network=network)
+        value = value.str_unit()  # ends on " BTC"
+        value = Amount.from_str(value.split()[0])
+        return value
+
     def get_utxos(self, addresses: list[str]) -> list[Utxo]:
         # Liefert alle UTXOs (bestätigt und unbestätigt) der übergebenen Adressen
         service = self._get_service()
@@ -114,7 +120,7 @@ class BlockchainClient:
         with _network_errors():
             return len(service.gettransactions(address, limit=1)) > 0
 
-    def get_transactions(self, addresses: list[Address]) -> None:
+    def transactions_getter(self, addresses: list[Address]) -> None:
         transactions: dict[str, Transaction] = dict()
         service = self._get_service()
         for address in addresses:
@@ -123,18 +129,18 @@ class BlockchainClient:
                     fee = Value.from_satoshi(t.fee, network=t.network)
                     fee = fee.str_unit()  # ends on " BTC"
                     fee = Amount.from_str(fee.split()[0])
-                    change = [o.address for o in t.outputs if o.change]
-                    change_addr = change[0] if change else None
+                    change_address_string_list = [o.address for o in t.outputs if o.change]
+                    change_addrress_string = change_address_string_list[0] if change_address_string_list else None
                     change_address = None
-                    if change_addr is not None:
+                    if change_addrress_string is not None:
                         for addr in addresses:
-                            if addr.get_address() == change_addr:
+                            if addr.get_address() == change_addrress_string:
                                 change_address = addr
                                 break
 
                     transactions[t.txid] = Transaction(
                         fee,
-                        TxStatus.CONFIRMED if (t.confirmations or 0) > CONFIRMATION_COUNT else TxStatus.BROADCAST,
+                        TxStatus.CONFIRMED if (t.confirmations or 0) >= CONFIRMATION_COUNT else TxStatus.BROADCAST,
                         t.date if t.date is not None else datetime.now(),  # Best Time we get
                         change_address,
                         t.txid,
@@ -147,16 +153,10 @@ class BlockchainClient:
                             a.add_transaction(transactions[t.txid])
 
                     for a in [o for o in t.outputs]:
-                        value = Value.from_satoshi(a.value, network=t.network)
-                        value = value.str_unit()  # ends on " BTC"
-                        value = Amount.from_str(value.split()[0])
-                        transactions[t.txid].add_to_address(a.address, value)
+                        transactions[t.txid].add_to_address(a.address, self._get_btc_str(a.value, t.network))
 
                     for a in [o for o in t.inputs]:
-                        value = Value.from_satoshi(a.value, network=t.network)
-                        value = value.str_unit()  # ends on " BTC"
-                        value = Amount.from_str(value.split()[0])
-                        transactions[t.txid].add_from_address(a.address, value)
+                        transactions[t.txid].add_from_address(a.address, self._get_btc_str(a.value, t.network))
 
     def broadcast(self, raw_hex: str) -> str:
         raise NotImplementedError
