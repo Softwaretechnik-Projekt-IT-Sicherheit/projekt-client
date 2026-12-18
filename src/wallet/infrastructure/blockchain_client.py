@@ -123,40 +123,41 @@ class BlockchainClient:
     def transactions_getter(self, addresses: list[Address]) -> None:
         transactions: dict[str, Transaction] = dict()
         service = self._get_service()
-        for address in addresses:
-            for t in service.gettransactions(address.get_address(), limit=20):
-                if t.txid not in transactions:
-                    fee = Value.from_satoshi(t.fee, network=t.network)
-                    fee = fee.str_unit()  # ends on " BTC"
-                    fee = Amount.from_str(fee.split()[0])
-                    change_address_string_list = [o.address for o in t.outputs if o.change]
-                    change_addrress_string = change_address_string_list[0] if change_address_string_list else None
-                    change_address = None
-                    if change_addrress_string is not None:
-                        for addr in addresses:
-                            if addr.get_address() == change_addrress_string:
-                                change_address = addr
-                                break
+        address_to_address_object = {address.get_address(): address for address in addresses}
+        with _network_errors():
+            for address in addresses:
+                for t in service.gettransactions(address.get_address(), limit=20):
+                    if t.txid not in transactions:
+                        fee = Value.from_satoshi(t.fee, network=t.network)
+                        fee = fee.str_unit()  # ends on " BTC"
+                        fee = Amount.from_str(fee.split()[0])
 
-                    transactions[t.txid] = Transaction(
-                        fee,
-                        TxStatus.CONFIRMED if (t.confirmations or 0) >= CONFIRMATION_COUNT else TxStatus.BROADCAST,
-                        t.date if t.date is not None else datetime.now(),  # Best Time we get
-                        change_address,
-                        t.txid,
-                    )
+                        change_address = None
+                        for output_address in t.outputs:
+                            if not output_address.change:
+                                continue
+                            change_address = address_to_address_object.get(output_address.address)
+                            break
 
-                    for a in addresses:
-                        if a.get_address() in [o.address for o in t.inputs] or a.get_address() in [
-                            o.address for o in t.outputs
-                        ]:
-                            a.add_transaction(transactions[t.txid])
+                        transactions[t.txid] = Transaction(
+                            fee,
+                            TxStatus.CONFIRMED if (t.confirmations or 0) >= CONFIRMATION_COUNT else TxStatus.BROADCAST,
+                            t.date if t.date is not None else datetime.now(),  # Best Time we get
+                            change_address,
+                            t.txid,
+                        )
 
-                    for a in [o for o in t.outputs]:
-                        transactions[t.txid].add_to_address(a.address, self._get_btc_str(a.value, t.network))
+                        for a in addresses:
+                            if a.get_address() in [o.address for o in t.inputs] or a.get_address() in [
+                                o.address for o in t.outputs
+                            ]:
+                                a.add_transaction(transactions[t.txid])
 
-                    for a in [o for o in t.inputs]:
-                        transactions[t.txid].add_from_address(a.address, self._get_btc_str(a.value, t.network))
+                        for a in [o for o in t.outputs]:
+                            transactions[t.txid].add_to_address(a.address, self._get_btc_str(a.value, t.network))
+
+                        for a in [o for o in t.inputs]:
+                            transactions[t.txid].add_from_address(a.address, self._get_btc_str(a.value, t.network))
 
     def broadcast(self, raw_hex: str) -> str:
         raise NotImplementedError
