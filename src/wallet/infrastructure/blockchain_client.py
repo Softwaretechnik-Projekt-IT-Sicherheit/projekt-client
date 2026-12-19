@@ -147,10 +147,11 @@ class BlockchainClient:
                             t.txid,
                         )
 
+                        input_addresses = [o.address for o in t.inputs]
+                        output_addresses = [o.address for o in t.outputs]
+
                         for a in addresses:
-                            if a.get_address() in [o.address for o in t.inputs] or a.get_address() in [
-                                o.address for o in t.outputs
-                            ]:
+                            if a.get_address() in input_addresses or a.get_address() in output_addresses:
                                 a.add_transaction(transactions[t.txid])
 
                         for a in [o for o in t.outputs]:
