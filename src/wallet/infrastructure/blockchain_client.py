@@ -3,12 +3,14 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from typing import Any, Protocol
 
 import requests
 from bitcoinlib.services.services import Service, ServiceError
+from bitcoinlib.values import Value
 
-from wallet.domain import Amount, Network, Utxo
+from wallet.domain import Address, Amount, Network, Transaction, TxStatus, Utxo
 from wallet.infrastructure.blockchain_errors import NetworkUnavailableError
 
 DEFAULT_TIMEOUT_S = 10
@@ -16,6 +18,9 @@ DEFAULT_TIMEOUT_S = 10
 
 DEFAULT_MAX_ERRORS = 3
 """Anzahl fehlerhafter Provider, nach der eine Anfrage abgebrochen wird."""
+
+CONFIRMATION_COUNT = 3
+"""Number of Blocks after Transaction, to see Transaction as Confirmed"""
 
 # bitcoinlib loggt jeden ServiceError auf ERROR-Level; das würde die CLI überfluten
 # Die Fehler kommen stattdessen als NetworkUnavailableError beim Aufrufer an
@@ -69,6 +74,12 @@ class BlockchainClient:
                 self._service = self._service_factory()
         return self._service
 
+    def _get_btc_str(self, fee_int: int, network: Network) -> Amount:
+        value = Value.from_satoshi(fee_int, network=network)
+        value = value.str_unit()  # ends on " BTC"
+        value = Amount.from_str(value.split()[0])
+        return value
+
     def get_utxos(self, addresses: list[str]) -> list[Utxo]:
         # Liefert alle UTXOs (bestätigt und unbestätigt) der übergebenen Adressen
         service = self._get_service()
@@ -108,6 +119,46 @@ class BlockchainClient:
         service = self._get_service()
         with _network_errors():
             return len(service.gettransactions(address, limit=1)) > 0
+
+    def collect_transactions(self, addresses: list[Address]) -> None:
+        transactions: dict[str, Transaction] = dict()
+        service = self._get_service()
+        address_to_address_object = {address.get_address(): address for address in addresses}
+        with _network_errors():
+            for address in addresses:
+                for t in service.gettransactions(address.get_address(), limit=20):
+                    if t.txid not in transactions:
+                        fee = Value.from_satoshi(t.fee, network=t.network)
+                        fee = fee.str_unit()  # ends on " BTC"
+                        fee = Amount.from_str(fee.split()[0])
+
+                        change_address = None
+                        for output_address in t.outputs:
+                            if not output_address.change:
+                                continue
+                            change_address = address_to_address_object.get(output_address.address)
+                            break
+
+                        transactions[t.txid] = Transaction(
+                            fee,
+                            TxStatus.CONFIRMED if (t.confirmations or 0) >= CONFIRMATION_COUNT else TxStatus.BROADCAST,
+                            t.date if t.date is not None else datetime.now(),  # Best Time we get
+                            change_address,
+                            t.txid,
+                        )
+
+                        input_addresses = [o.address for o in t.inputs]
+                        output_addresses = [o.address for o in t.outputs]
+
+                        for a in addresses:
+                            if a.get_address() in input_addresses or a.get_address() in output_addresses:
+                                a.add_transaction(transactions[t.txid])
+
+                        for a in [o for o in t.outputs]:
+                            transactions[t.txid].add_to_address(a.address, self._get_btc_str(a.value, t.network))
+
+                        for a in [o for o in t.inputs]:
+                            transactions[t.txid].add_from_address(a.address, self._get_btc_str(a.value, t.network))
 
     def broadcast(self, raw_hex: str) -> str:
         raise NotImplementedError
