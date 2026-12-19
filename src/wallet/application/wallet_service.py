@@ -87,7 +87,7 @@ class WalletService:
             w.add_address(address)
             w.increment_index()
 
-        self._chain.collect_transaction(w.get_addresses())
+        self._chain.collect_transactions(w.get_addresses())
 
         session.user.add_wallet(w)
         self._db.save_user(session.user)

@@ -120,7 +120,7 @@ class BlockchainClient:
         with _network_errors():
             return len(service.gettransactions(address, limit=1)) > 0
 
-    def collect_transaction(self, addresses: list[Address]) -> None:
+    def collect_transactions(self, addresses: list[Address]) -> None:
         transactions: dict[str, Transaction] = dict()
         service = self._get_service()
         address_to_address_object = {address.get_address(): address for address in addresses}
