@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from threading import Lock
 
 from wallet.domain.address import Address
 from wallet.domain.amount import Amount
@@ -16,6 +17,7 @@ class Wallet:
     _id: int | None = None
     _addresses: list[Address] = field(default_factory=list)
     _index: int = 0
+    _lock_address_change: Lock = field(default_factory=Lock)
 
     def __init__(
         self,
@@ -33,6 +35,7 @@ class Wallet:
         self._prkey = prkey
         self._index = index
         self._addresses = []
+        self._lock_address_change = Lock()
 
     def next_index(self) -> int:
         return self._index + 1
@@ -41,10 +44,11 @@ class Wallet:
         self._index += 1
 
     def total_balance(self) -> Amount:
-        amount = Amount.from_str("0")
-        for address in self._addresses:
-            amount += address.get_balance()
-        return amount
+        with self._lock_address_change:
+            amount = Amount.from_str("0")
+            for address in self._addresses:
+                amount += address.get_balance()
+            return amount
 
     ###################################
     # Getter
@@ -66,7 +70,9 @@ class Wallet:
         return self._prkey
 
     def get_addresses(self) -> list[Address]:
-        return self._addresses
+        with self._lock_address_change:
+            # Avoid giving out Addresses if Amount is culculated
+            return self._addresses
 
     def get_index(self) -> int:
         return self._index
@@ -87,4 +93,5 @@ class Wallet:
 
     # add Address to Wallet
     def add_address(self, address: Address) -> None:
-        self._addresses.append(address)
+        with self._lock_address_change:
+            self._addresses.append(address)
