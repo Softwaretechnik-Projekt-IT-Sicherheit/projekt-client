@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import pytest
 
-from conftest import apply_migrations
 from wallet.application import Session, TransactionValidator, WalletService
 from wallet.domain import Network, User
 from wallet.infrastructure import BlockchainClient, CryptoService, Database, KeyManager
@@ -22,7 +21,6 @@ def crypto() -> CryptoService:
 def db(crypto: CryptoService) -> Database:
     crypto.set_masterkey("Dies ist ein Test", crypto.generate_salt())
     db = Database(":memory:", crypto)
-    apply_migrations(db._conn)
     return db
 
 
