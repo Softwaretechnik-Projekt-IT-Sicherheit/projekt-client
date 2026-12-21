@@ -132,9 +132,9 @@ class WalletService:
         raise NotImplementedError
 
     # Can be run as Thread
-    def update_wallet(self, session: Session, wallet: Wallet, user: User, db: Database) -> None:
+    def update_wallet(self, session: Session, wallet: Wallet, user: User) -> None:
         for address in wallet.get_addresses():
-            # Change-Addresses with no mony are ignored
+            # Change-Addresses with no money are ignored
             if address.is_refund_address() and address.get_balance().to_btc() == "0.00000000":
                 continue
             max_txid = ""
@@ -153,4 +153,5 @@ class WalletService:
                     newest_creation_time = trans.get_created_at()
 
             self._chain.collect_transactions([address], [max_txid])
-            db.save_user(user)
+            address.set_updated_at(datetime.now())
+        self._db.save_user(user)
