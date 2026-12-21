@@ -30,9 +30,11 @@ uv --version
 npm --version
 ```
 
-### Flyway (für die Datenbankerzeugung)
+### Flyway (optional, für manuelle DB-Inspektion)
 
-Auf [Flayway Open Source](https://documentation.red-gate.com/flyway/reference/usage/flyway-open-source) sind die Downloads für die Software Flyway erhältlich.
+Die App legt die Datenbank und ihr Schema beim Start selbst an (Migrationen laufen
+automatisch über `PRAGMA user_version`). Flyway wird dafür **nicht** benötigt, kann
+aber weiterhin auf dieselben Migrationsdateien zeigen (siehe `flyway.toml`).
  
 ## 2. Projekt klonen und einrichten
  
@@ -41,10 +43,10 @@ git clone <repo-url>
 cd <repo-name>
 git checkout develop
 npm run setup        # entspricht: uv sync
-flyway -configFiles="flyway.toml" migrate # erzeugt Datenbank
 ```
  
 `uv sync` lädt automatisch die richtige Python-Version (aus `.python-version`), erstellt die `.venv` und installiert alle Dependencies exakt nach `uv.lock`.
+Die Datenbank inkl. Schema wird beim ersten Start der App automatisch angelegt und migriert.
  
 ## 3. Starten & Testen
  
@@ -98,12 +100,12 @@ Bei jedem Push und PR auf `develop` und `main` laufen automatisch:
 
 ## 6. Änderungen an der Datenbank
 
-Sollten Änderungen an der Datenbank notwendig sein, müssen die Änderungen in Form einer `.sql`-Datei in das Verzeichnis `databaseconf` gespeichert werden.
+Sollten Änderungen an der Datenbank notwendig sein, müssen die Änderungen in Form einer `.sql`-Datei in das Verzeichnis `src/wallet/infrastructure/migrations` gespeichert werden. Die App spielt neue Migrationen beim nächsten Start automatisch ein (Stand wird über `PRAGMA user_version` verfolgt).
 
 > [!IMPORTANT]
 > Der Dateiname muss dem Format V*Versionsnummer*__*name*.sql
 
-Das Umsetzten der Änderung geschieht mit:
+Optional kann die Änderung zusätzlich manuell mit Flyway auf eine lokale DB angewandt werden:
 
 ```bash
 flyway -configFiles="flyway.toml" migrate

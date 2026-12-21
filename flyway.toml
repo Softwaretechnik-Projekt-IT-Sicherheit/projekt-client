@@ -1,5 +1,5 @@
 [flyway]
-locations = ["filesystem:databaseconf"]
+locations = ["filesystem:src/wallet/infrastructure/migrations"]
 
 [environments.default]
 url = "jdbc:sqlite:src/wallet/database.db"
