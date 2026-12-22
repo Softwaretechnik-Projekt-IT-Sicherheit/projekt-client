@@ -11,7 +11,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from conftest import apply_migrations
 from wallet.application import AuthService, Session
 from wallet.application.auth_service import LOCKOUT_SECONDS, MAX_FAILED_ATTEMPTS
 from wallet.infrastructure import CryptoService, Database, crypto_service
@@ -53,7 +52,6 @@ def crypto() -> CryptoService:
 @pytest.fixture
 def auth(crypto: CryptoService, clock: FakeClock) -> AuthService:
     db = Database(":memory:", crypto)
-    apply_migrations(db._conn)
     return AuthService(db, crypto, clock=clock)
 
 
