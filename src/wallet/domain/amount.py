@@ -78,13 +78,13 @@ class Amount:
     def __add__(self, other: object) -> Amount:
         with self._lock:
             if not isinstance(other, Amount):
-                return NotImplemented
+                raise TypeError
             return Amount(self.sats + other.sats)
 
     def __sub__(self, other: object) -> Amount:
         with self._lock:
             if not isinstance(other, Amount):
-                return NotImplemented
+                raise TypeError
             if self.sats - other.sats < 0:
                 raise NegativeAmountError(f"Subtraktion führt zu einem negativen Betrag: '{self.sats} - {other.sats}'")
             return Amount(self.sats - other.sats)
