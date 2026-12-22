@@ -19,6 +19,7 @@ def crypto() -> CryptoService:
 
 @pytest.fixture
 def db(crypto: CryptoService) -> Database:
+    """In-Memory-DB mit gesetztem Masterkey; das Schema kommt automatisch aus Database.__init__."""
     crypto.set_masterkey("Dies ist ein Test", crypto.generate_salt())
     db = Database(":memory:", crypto)
     return db

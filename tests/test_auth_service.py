@@ -52,8 +52,8 @@ def clock() -> FakeClock:
 
 
 def make_service(path: str, clock: FakeClock) -> AuthService:
+    """AuthService auf einer DB unter `path`; die Migrationen laufen automatisch beim Öffnen."""
     crypto = CryptoService()
-    # Migrationen laufen automatisch in Database.__init__ (idempotent per PRAGMA user_version)
     db = Database(path, crypto)
     return AuthService(db, crypto, clock=clock)
 

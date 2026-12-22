@@ -17,12 +17,12 @@ from wallet.infrastructure.crypto_service import CryptoService
 FROM_ADDRESS = 1
 TO_ADDRESS = 0
 
-# Migrationen liegen im Package, damit sie auch in Wheel/Exe mitlanden.
-# Flyway (flyway.toml) zeigt auf dasselbe Verzeichnis.
+# SQL-Migrationen im Package (Wheel/Exe); Flyway (flyway.toml) nutzt dieselben Dateien.
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
 
 def _migration_version(file: Path) -> int:
+    """Versionsnummer aus dem Migrations-Dateinamen lesen (Format: V<nr>__<name>.sql)."""
     match = re.match(r"V(\d+)__", file.name)
     if match is None:
         raise ValueError(f"Ungültiger Migrations-Dateiname: {file.name}")
@@ -30,18 +30,18 @@ def _migration_version(file: Path) -> int:
 
 
 def apply_migrations(conn: sqlite3.Connection) -> None:
-    """Spielt alle noch fehlenden Migrationen aus MIGRATIONS_DIR ein.
+    """Bringt das DB-Schema auf den Stand aller Migrationen in MIGRATIONS_DIR.
 
-    Der Stand wird über PRAGMA user_version verfolgt, deshalb ist die Funktion
-    idempotent und kann bei jedem Öffnen der DB gefahrlos aufgerufen werden.
+    Angewendete Versionen werden in PRAGMA user_version gespeichert, es laufen nur
+    neuere Migrationen (idempotent, daher bei jedem DB-Öffnen aufrufbar). Ist die DB
+    bereits außerhalb der App befüllt (z. B. per Flyway) und user_version noch 0,
+    wird nur der Stand nachgetragen (Baseline). Fehlendes MIGRATIONS_DIR (z. B. Exe
+    ohne mitgepackte SQL-Dateien) wirft RuntimeError.
     """
     if not MIGRATIONS_DIR.is_dir():
-        # z. B. Exe ohne mitgepackte SQL-Dateien: lieber laut fehlschlagen,
-        # statt still eine DB ohne Schema zu erzeugen (→ „no such table").
         raise RuntimeError(
-            f"Migrationsverzeichnis fehlt: {MIGRATIONS_DIR}. "
-            "Bei einer Exe müssen die SQL-Dateien als Data-Files mitgepackt werden "
-            "(pyinstaller --add-data '.../migrations;wallet/infrastructure/migrations')."
+            f"Migrationsverzeichnis fehlt: {MIGRATIONS_DIR} "
+            "(Exe-Bau: SQL-Dateien mitpacken, z. B. pyinstaller --collect-data wallet)"
         )
     migrations = sorted(MIGRATIONS_DIR.glob("V*__*.sql"), key=_migration_version)
     if not migrations:
@@ -51,9 +51,7 @@ def apply_migrations(conn: sqlite3.Connection) -> None:
         current == 0
         and conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'User'").fetchone() is not None
     ):
-        # DB wurde bereits außerhalb der App befüllt (z. B. per Flyway oder manuell
-        # kopiert): wie `flyway baseline` auf den aktuellen Stand setzen, statt
-        # vorhandene Tabellen erneut anlegen zu wollen.
+        # Baseline: existente Tabellen nicht erneut anlegen, nur den Stand nachtragen.
         conn.execute(f"PRAGMA user_version = {_migration_version(migrations[-1])}")  # noqa: S608
         conn.commit()
         return
@@ -67,8 +65,8 @@ def apply_migrations(conn: sqlite3.Connection) -> None:
 
 
 class Database:
-    # Init Database Connection
     def __init__(self, path: str, crypto: CryptoService) -> None:
+        """Öffnet (bzw. legt an) die SQLite-DB unter `path` und migriert sie auf den aktuellen Schema-Stand."""
         self._path: str = path
         self._conn: sqlite3.Connection = sqlite3.connect(self._path)
         apply_migrations(self._conn)
