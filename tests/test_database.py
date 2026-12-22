@@ -19,6 +19,7 @@ from wallet.infrastructure.database import MIGRATIONS_DIR, Database, apply_migra
 
 @pytest.fixture
 def create_database() -> Database:
+    """In-Memory-DB mit gesetztem Masterkey; das Schema kommt automatisch aus Database.__init__."""
     crys = CryptoService()
     crys.set_masterkey("Ich bin dumm", crys.generate_salt())
     db = Database(":memory:", crys)
@@ -267,7 +268,7 @@ def test_saving_and_loading(create_database):
 
 
 def test_migrations_run_automatically_on_open(tmp_path: Path) -> None:
-    # Frisch angelegte DB-Datei (wie beim ersten App-Start) bekommt das komplette Schema
+    """Frische DB-Datei bekommt beim Öffnen das komplette Schema; erneutes Öffnen ist idempotent."""
     crys = CryptoService()
     db_path = str(tmp_path / "wallet.db")
     db = Database(db_path, crys)
@@ -288,16 +289,15 @@ def test_migrations_run_automatically_on_open(tmp_path: Path) -> None:
     assert db._conn.execute("PRAGMA user_version").fetchone()[0] == expected
     del db
 
-    # Erneutes Öffnen (nächster App-Start) ist idempotent und wirft keinen Fehler
     reopened = Database(db_path, crys)
     assert reopened._conn.execute("PRAGMA user_version").fetchone()[0] == expected
-    apply_migrations(reopened._conn)  # auch direkter Aufruf bleibt ein No-op
-    assert reopened.get_user("alice") is None  # Zugriff auf leere User-Tabelle funktioniert
+    apply_migrations(reopened._conn)
+    assert reopened.get_user("alice") is None
     del reopened
 
 
 def test_missing_migrations_dir_fails_loudly(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # z. B. Exe ohne mitgepackte SQL-Dateien: klarer Fehler statt stillem No-op
+    """Fehlendes Migrationsverzeichnis (z. B. Exe ohne SQL-Dateien) wirft RuntimeError statt still zu scheitern."""
     monkeypatch.setattr("wallet.infrastructure.database.MIGRATIONS_DIR", tmp_path / "gibt_es_nicht")
     with pytest.raises(RuntimeError, match="Migrationsverzeichnis fehlt"):
         apply_migrations(sqlite3.connect(":memory:"))
