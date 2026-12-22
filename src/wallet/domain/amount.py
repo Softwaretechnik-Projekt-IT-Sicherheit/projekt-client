@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
+from threading import Lock
 
 from wallet.domain.amount_errors import InvalidAmountError, NegativeAmountError
 
@@ -13,6 +14,12 @@ MAX_SATS = MAX_BTC * COIN_IN_SATS
 @dataclass(frozen=True)
 class Amount:
     sats: int
+    _lock: Lock = field(
+        default_factory=Lock,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __post_init__(self) -> None:
         # ist Übergabe wirklich int(bool erbt von int)?
@@ -63,18 +70,21 @@ class Amount:
         return cls(sats=int(sats_decimal))
 
     def to_btc(self) -> str:
-        """Liefert den Betrag formatiert als BTC mit exakt 8 Nachkommastellen als String"""
-        decimal = Decimal(self.sats) / Decimal(COIN_IN_SATS)
-        return f"{decimal:.8f}"
+        with self._lock:
+            """Liefert den Betrag formatiert als BTC mit exakt 8 Nachkommastellen als String"""
+            decimal = Decimal(self.sats) / Decimal(COIN_IN_SATS)
+            return f"{decimal:.8f}"
 
     def __add__(self, other: object) -> Amount:
-        if not isinstance(other, Amount):
-            return NotImplemented
-        return Amount(self.sats + other.sats)
+        with self._lock:
+            if not isinstance(other, Amount):
+                raise TypeError
+            return Amount(self.sats + other.sats)
 
     def __sub__(self, other: object) -> Amount:
-        if not isinstance(other, Amount):
-            return NotImplemented
-        if self.sats - other.sats < 0:
-            raise NegativeAmountError(f"Subtraktion führt zu einem negativen Betrag: '{self.sats} - {other.sats}'")
-        return Amount(self.sats - other.sats)
+        with self._lock:
+            if not isinstance(other, Amount):
+                raise TypeError
+            if self.sats - other.sats < 0:
+                raise NegativeAmountError(f"Subtraktion führt zu einem negativen Betrag: '{self.sats} - {other.sats}'")
+            return Amount(self.sats - other.sats)

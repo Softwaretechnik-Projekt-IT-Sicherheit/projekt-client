@@ -33,7 +33,9 @@ class ChainService(Protocol):
 
     def getutxos(self, address: str) -> list[dict[str, Any]]: ...
 
-    def gettransactions(self, address: str, *, limit: int) -> list[Any]: ...
+    def gettransactions(self, address: str, after_txid: str = "", *, limit: int) -> list[Any]: ...
+
+    def gettransaction(self, txid: str) -> Any: ...
 
 
 @contextmanager
@@ -120,13 +122,15 @@ class BlockchainClient:
         with _network_errors():
             return len(service.gettransactions(address, limit=1)) > 0
 
-    def collect_transactions(self, addresses: list[Address]) -> None:
+    def collect_transactions(self, addresses: list[Address], after_txid: list[str] | None = None) -> None:
+        if after_txid is None or len(addresses) != len(after_txid):
+            after_txid = [""] * len(addresses)
         transactions: dict[str, Transaction] = dict()
         service = self._get_service()
         address_to_address_object = {address.get_address(): address for address in addresses}
         with _network_errors():
-            for address in addresses:
-                for t in service.gettransactions(address.get_address(), limit=20):
+            for address, last_txid in zip(addresses, after_txid, strict=True):
+                for t in service.gettransactions(address.get_address(), after_txid=last_txid, limit=20):
                     if t.txid not in transactions:
                         fee = Value.from_satoshi(t.fee, network=t.network)
                         fee = fee.str_unit()  # ends on " BTC"
@@ -159,6 +163,12 @@ class BlockchainClient:
 
                         for a in [o for o in t.inputs]:
                             transactions[t.txid].add_from_address(a.address, self._get_btc_str(a.value, t.network))
+
+    def transaction_confirmed(self, txid: str) -> bool:
+        service = self._get_service()
+        with _network_errors():
+            bitcoinlib_transaction = service.gettransaction(txid)
+            return bool(bitcoinlib_transaction.confirmations >= CONFIRMATION_COUNT)
 
     def broadcast(self, raw_hex: str) -> str:
         raise NotImplementedError

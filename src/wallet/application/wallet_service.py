@@ -4,8 +4,9 @@ from wallet.application.session import Session
 from wallet.application.transaction_validator import TransactionValidator
 from wallet.domain.address import Address
 from wallet.domain.amount import Amount
-from wallet.domain.enums import Network
+from wallet.domain.enums import Network, TxStatus
 from wallet.domain.transaction import Transaction
+from wallet.domain.user import User
 from wallet.domain.wallet import Wallet
 from wallet.infrastructure.blockchain_client import BlockchainClient
 from wallet.infrastructure.database import Database
@@ -129,3 +130,29 @@ class WalletService:
 
     def broadcast(self, session: Session, wallet: Wallet, tx: Transaction) -> str:
         raise NotImplementedError
+
+    # Can be run as Thread
+    def update_wallet(self, session: Session, wallet: Wallet, user: User) -> None:
+        for address in wallet.get_addresses():
+            # Change-Addresses with no money are ignored
+            if address.is_refund_address() and address.get_balance().to_btc() == "0.00000000":
+                continue
+            max_txid = ""
+            newest_creation_time = datetime.min  # To find newest
+            for trans in address.get_transactions():
+                # Look if broadcasted transaction got confirmed
+                if (
+                    trans.get_status() == TxStatus.BROADCAST
+                    and (txid := trans.get_txid()) is not None
+                    and self._chain.transaction_confirmed(txid)
+                ):
+                    trans.set_status(TxStatus.CONFIRMED)
+
+                if (txid := trans.get_txid()) is not None and trans.get_created_at() > newest_creation_time:
+                    max_txid = txid
+                    newest_creation_time = trans.get_created_at()
+
+            self._chain.collect_transactions([address], [max_txid])
+            address.set_balance(self._chain.get_balances([address.get_address()])[address.get_address()])
+            address.set_updated_at(datetime.now())
+        self._db.save_user(user)

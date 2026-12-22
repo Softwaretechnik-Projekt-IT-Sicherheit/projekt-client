@@ -64,10 +64,11 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # testnet-Integrationstests laufen nicht standardmäßig (CI bleibt offline): npm run test:testnet
-addopts = "-ra --strict-markers -m 'not testnet'"
+addopts = "-ra --strict-markers -m 'not testnet and not restore'"
 markers = [
     "smoke: Starttest, NotImplementedError wird hier nie als xfail gewertet",
     "testnet: Integrationstests gegen das echte testnet4 (benötigen Netzwerkzugriff)",
+    "restore: Integrationstests gegen das echte testnet4 für Restorefunktionalität",
 ]
 
 [tool.coverage.run]

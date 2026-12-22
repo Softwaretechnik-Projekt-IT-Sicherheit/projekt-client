@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from threading import Lock
 from typing import TYPE_CHECKING
 
 from wallet.domain.amount import Amount
@@ -23,6 +24,18 @@ class Transaction:
     _change_address: Address | None = None
     _status: TxStatus = TxStatus.DRAFT
     _created_at: datetime = field(default_factory=datetime.now)
+    _lock_from_address: Lock = field(
+        default_factory=Lock,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    _lock_to_address: Lock = field(
+        default_factory=Lock,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __init__(
         self,
@@ -43,6 +56,8 @@ class Transaction:
         self._amount = list()
         self._from_address = list()
         self._from_amount = list()
+        self._lock_from_address = Lock()
+        self._lock_to_address = Lock()
 
     ###############################
     # Getter
@@ -89,12 +104,14 @@ class Transaction:
         self._txid = txid
 
     def add_to_address(self, address: str, amount: Amount) -> None:
-        self._to_address.append(address)
-        self._amount.append(amount)
+        with self._lock_to_address:
+            self._to_address.append(address)
+            self._amount.append(amount)
 
     def add_from_address(self, address: str, amount: Amount) -> None:
-        self._from_address.append(address)
-        self._from_amount.append(amount)
+        with self._lock_from_address:
+            self._from_address.append(address)
+            self._from_amount.append(amount)
 
     def set_fee(self, fee: Amount) -> None:
         self._fee = fee
