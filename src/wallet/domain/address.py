@@ -74,3 +74,6 @@ class Address:
 
     def set_id(self, id: int) -> None:
         self._id = id
+
+    def set_balance(self, balance: Amount) -> None:
+        self._balance = balance

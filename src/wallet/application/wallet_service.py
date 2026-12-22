@@ -153,5 +153,6 @@ class WalletService:
                     newest_creation_time = trans.get_created_at()
 
             self._chain.collect_transactions([address], [max_txid])
+            address.set_balance(self._chain.get_balances([address.get_address()])[address.get_address()])
             address.set_updated_at(datetime.now())
         self._db.save_user(user)
