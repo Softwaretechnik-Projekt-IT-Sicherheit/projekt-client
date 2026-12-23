@@ -44,6 +44,9 @@ jobs:
         run: |
           "$RUNNER_TEMP/clean/bin/wallet" --version
           "$RUNNER_TEMP/clean/bin/python" -m wallet --version
+          # --help öffnet die DB (build_app), Migrationen müssen aus dem Wheel laufen
+          "$RUNNER_TEMP/clean/bin/wallet" --help
+          "$RUNNER_TEMP/clean/bin/python" -m wallet --help
 
       - name: Build-Fehler melden
         if: failure()
@@ -116,6 +119,8 @@ jobs:
           BIN="dist/wallet"
           if [ "$RUNNER_OS" = "Windows" ]; then BIN="dist/wallet.exe"; fi
           "$BIN" --version
+          # --help öffnet die DB (build_app) → Migrationen müssen aus der Binary laufen
+          "$BIN" --help
 
       - name: Build-Fehler melden
         if: failure()

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import re
+import sqlite3
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
-from conftest import apply_migrations
 from wallet.domain.address import Address
 from wallet.domain.amount import Amount
 from wallet.domain.enums import Network, TxStatus
@@ -12,17 +14,16 @@ from wallet.domain.transaction import Transaction
 from wallet.domain.user import User
 from wallet.domain.wallet import Wallet
 from wallet.infrastructure.crypto_service import CryptoService
-from wallet.infrastructure.database import Database
+from wallet.infrastructure.database import MIGRATIONS_DIR, Database, apply_migrations
 
 
 @pytest.fixture
 def create_database() -> Database:
+    """Erstellt In-Memory-DB mit gesetztem Masterkey"""
     crys = CryptoService()
     crys.set_masterkey("Ich bin dumm", crys.generate_salt())
     db = Database(":memory:", crys)
     # db = Database("/home/jonas/test.db", crys)
-    # create Databasestructor in memory
-    apply_migrations(db._conn)
     return db
 
 
@@ -264,3 +265,37 @@ def test_saving_and_loading(create_database):
                                     assert second_transaction._created_at == first_transaction._created_at
 
     del db
+
+
+def test_migrations_run_automatically_on_open(tmp_path: Path) -> None:
+    crys = CryptoService()
+    db_path = str(tmp_path / "wallet.db")
+    db = Database(db_path, crys)
+
+    tables = {row[0] for row in db._conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    expected_tables = {
+        "User",
+        "Wallet",
+        "Address",
+        "Transactions",
+        "Address_Transaction",
+        "Target_Addresses",
+        "Login_Attempts",
+    }
+    assert expected_tables <= tables
+
+    expected = max(int(re.match(r"V(\d+)__", f.name).group(1)) for f in MIGRATIONS_DIR.glob("V*__*.sql"))
+    assert db._conn.execute("PRAGMA user_version").fetchone()[0] == expected
+    del db
+
+    reopened = Database(db_path, crys)
+    assert reopened._conn.execute("PRAGMA user_version").fetchone()[0] == expected
+    apply_migrations(reopened._conn)
+    assert reopened.get_user("alice") is None
+    del reopened
+
+
+def test_missing_migrations_dir_fails_loudly(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("wallet.infrastructure.database.MIGRATIONS_DIR", tmp_path / "gibt_es_nicht")
+    with pytest.raises(RuntimeError, match="Migrationsverzeichnis fehlt"):
+        apply_migrations(sqlite3.connect(":memory:"))

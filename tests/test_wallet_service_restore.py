@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import pytest
 
-from conftest import apply_migrations
 from wallet.application import Session, TransactionValidator, WalletService
 from wallet.domain import Network, User
 from wallet.infrastructure import BlockchainClient, CryptoService, Database, KeyManager
@@ -20,9 +19,9 @@ def crypto() -> CryptoService:
 
 @pytest.fixture
 def db(crypto: CryptoService) -> Database:
+    """In-Memory-DB mit gesetztem Masterkey; das Schema kommt automatisch aus Database.__init__."""
     crypto.set_masterkey("Dies ist ein Test", crypto.generate_salt())
     db = Database(":memory:", crypto)
-    apply_migrations(db._conn)
     return db
 
 

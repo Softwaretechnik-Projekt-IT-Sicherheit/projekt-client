@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from conftest import apply_migrations
 from wallet.application import (
     AccountLockedError,
     AuthService,
@@ -52,11 +51,9 @@ def clock() -> FakeClock:
     return FakeClock()
 
 
-def make_service(path: str, clock: FakeClock, migrate: bool = True) -> AuthService:
+def make_service(path: str, clock: FakeClock) -> AuthService:
     crypto = CryptoService()
     db = Database(path, crypto)
-    if migrate:
-        apply_migrations(db._conn)
     return AuthService(db, crypto, clock=clock)
 
 
@@ -219,7 +216,7 @@ def test_lockout_survives_restart(tmp_path: Path, clock: FakeClock) -> None:
     del first
 
     # "Neustart": komplett neue Instanzen auf derselben DB-Datei
-    restarted = make_service(db_path, clock, migrate=False)
+    restarted = make_service(db_path, clock)
     with pytest.raises(AccountLockedError):
         restarted.login("alice", PASSWORD)
 
