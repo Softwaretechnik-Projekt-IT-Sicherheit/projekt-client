@@ -16,12 +16,14 @@
     "logged_out": "Abgemeldet.",
     "wallet_created": "Wallet {name} wurde erstellt.",
     "mnemonic": "Notiere diese Wiederherstellungsphrase offline. Sie wird nicht erneut angezeigt:\n{mnemonic}",
+    "mnemonic_saved": "Wiederherstellungsphrase notiert?",
     "wallet_restored": "Wallet {name} wurde wiederhergestellt.",
     "address": "Empfangsadresse: {address}",
     "balance": "Kontostand: {btc} BTC",
     "send_question": "{btc} BTC an {to} senden (Gebühr: {fee} BTC)?",
     "sent": "Transaktion gesendet: {txid}",
-    "aborted": "Abgebrochen."
+    "aborted": "Abgebrochen.",
+    "searches_since": "Sucht seit {hours} Stunden, {minutes} Minuten, {seconds} Sekunden"
   },
   "error": {
     "unknown_command": "Unbekannter Befehl: {command}. Mit 'help' siehst du alle Befehle.",

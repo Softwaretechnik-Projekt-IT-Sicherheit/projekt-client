@@ -264,11 +264,14 @@ def test_flags_only_set_switches(
     capsys: pytest.CaptureFixture[str],
     line: str,
     usage: str,
+    crypto: MagicMock,
 ) -> None:
     feed(monkeypatch, line)
     cli.main(["login", "alice"])
     assert usage in capsys.readouterr().err
-    assert not wallets.method_calls  # kein Service-Aufruf mit True als Name/Adresse/Betrag
+    s = Session(user="alice", key=b"a", crypto=crypto)
+    s.close()
+    assert len(wallets.method_calls) == 2  # nur Thread start und stop aufgerufen
 
 
 def test_create_rejects_invalid_word_count(cli: CLI, wallets: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:

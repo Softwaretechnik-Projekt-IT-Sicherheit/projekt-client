@@ -6,6 +6,8 @@ import getpass
 import inspect
 import math
 import sys
+import threading
+import time
 from collections.abc import Callable
 from enum import IntEnum
 
@@ -54,6 +56,7 @@ class CLI:
         self._wallets: WalletService = wallets
         self._network: Network = network
         self._session: Session | None = None
+        self._stop_timer = threading.Event()
 
         # Zentrale Registry: Befehl -> Handler; Argumente werden gegen dessen Signatur geprüft
         self.start_commands: dict[str, Callable[..., None]] = {
@@ -90,6 +93,9 @@ class CLI:
             self._close_session()
 
     def _shell(self) -> int:
+        if self._session is not None:
+            self._wallets.start_updates(self._session)  # Updates of Wallets in Background
+
         while self._session is not None:
             prompt = self._locator.get("prompt.shell", username=self._session.user.get_username())
             try:
@@ -99,6 +105,7 @@ class CLI:
                 break
             if words:
                 self._dispatch(self.shell_commands, words)
+        self._wallets.stop_updates()
         return ExitCode.OK
 
     def _dispatch(self, commands: dict[str, Callable[..., None]], words: list[str]) -> ExitCode:
@@ -217,11 +224,32 @@ class CLI:
         _, mnemonic = self._wallets.create_wallet(session, name, self._network, int(words))
         print(self._locator.get("msg.wallet_created", name=name))
         print(self._locator.get("msg.mnemonic", mnemonic=mnemonic))
+        while not self._confirm(self._locator.get("msg.mnemonic_saved")):
+            pass
 
     def restore_wallet(self, name: str) -> None:
         mnemonic = getpass.getpass(self._locator.get("prompt.mnemonic"))
+        thread = threading.Thread(target=self._show_timer, daemon=True)
+        thread.start()
         self._wallets.restore_wallet(self._current_session(), name, mnemonic, self._network)
+        self._stop_timer.set()
+        thread.join()
         print(self._locator.get("msg.wallet_restored", name=name))
+
+    def _show_timer(self) -> None:
+        start = time.time()
+        while not self._stop_timer.is_set():
+            total = int(time.time() - start)
+            mins, sec = divmod(total, 60)
+            h, mins = divmod(mins, 60)
+            print(
+                self._locator.get("msg.searches_since", hours=str(h), minutes=str(mins), seconds=str(sec)),
+                end="\r",
+                flush=True,
+            )
+            time.sleep(0.5)
+        print()
+        self._stop_timer.clear()
 
     def show_address(self, name: str, new: bool = False) -> None:
         wallet = self._wallet(name)
