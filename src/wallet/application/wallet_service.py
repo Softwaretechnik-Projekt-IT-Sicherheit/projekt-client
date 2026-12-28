@@ -1,5 +1,5 @@
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from threading import Thread
 
 from wallet.application.session import Session
@@ -145,7 +145,7 @@ class WalletService:
                 continue
             max_txid = ""
             newest_creation_time = datetime.strptime("2000", "%Y")  # Time before Bitcoin
-            newest_creation_time = newest_creation_time.replace(tzinfo=timezone.utc)
+            newest_creation_time = newest_creation_time.replace(tzinfo=UTC)
             for trans in address.get_transactions():
                 # Look if broadcasted transaction got confirmed
                 if (

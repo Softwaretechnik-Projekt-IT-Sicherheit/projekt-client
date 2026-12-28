@@ -22,7 +22,8 @@
     "balance": "Kontostand: {btc} BTC",
     "send_question": "{btc} BTC an {to} senden (Gebühr: {fee} BTC)?",
     "sent": "Transaktion gesendet: {txid}",
-    "aborted": "Abgebrochen."
+    "aborted": "Abgebrochen.",
+    "searches_since": "Sucht seit {hours} Stunden, {minutes} Minuten, {seconds} Sekunden"
   },
   "error": {
     "unknown_command": "Unbekannter Befehl: {command}. Mit 'help' siehst du alle Befehle.",

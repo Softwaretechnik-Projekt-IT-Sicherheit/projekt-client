@@ -6,6 +6,8 @@ import getpass
 import inspect
 import math
 import sys
+import threading
+import time
 from collections.abc import Callable
 from enum import IntEnum
 
@@ -54,6 +56,7 @@ class CLI:
         self._wallets: WalletService = wallets
         self._network: Network = network
         self._session: Session | None = None
+        self._stop_timer = threading.Event()
 
         # Zentrale Registry: Befehl -> Handler; Argumente werden gegen dessen Signatur geprüft
         self.start_commands: dict[str, Callable[..., None]] = {
@@ -226,8 +229,27 @@ class CLI:
 
     def restore_wallet(self, name: str) -> None:
         mnemonic = getpass.getpass(self._locator.get("prompt.mnemonic"))
+        thread = threading.Thread(target=self._show_timer, daemon=True)
+        thread.start()
         self._wallets.restore_wallet(self._current_session(), name, mnemonic, self._network)
+        self._stop_timer.set()
+        thread.join()
         print(self._locator.get("msg.wallet_restored", name=name))
+
+    def _show_timer(self) -> None:
+        start = time.time()
+        while not self._stop_timer.is_set():
+            total = int(time.time() - start)
+            mins, sec = divmod(total, 60)
+            h, mins = divmod(mins, 60)
+            print(
+                self._locator.get("msg.searches_since", hours=str(h), minutes=str(mins), seconds=str(sec)),
+                end="\r",
+                flush=True,
+            )
+            time.sleep(0.5)
+        print()
+        self._stop_timer.clear()
 
     def show_address(self, name: str, new: bool = False) -> None:
         wallet = self._wallet(name)
