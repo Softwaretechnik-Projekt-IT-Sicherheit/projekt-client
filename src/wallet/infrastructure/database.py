@@ -77,6 +77,9 @@ class Database:
         if self._conn is not None:
             self._conn.close()
 
+    def get_path(self) -> str:
+        return self._path
+
     #########################
     # Loead Data
     #########################

@@ -90,6 +90,9 @@ class CLI:
             self._close_session()
 
     def _shell(self) -> int:
+        if self._session is not None:
+            self._wallets.start_updates(self._session)  # Updates of Wallets in Background
+
         while self._session is not None:
             prompt = self._locator.get("prompt.shell", username=self._session.user.get_username())
             try:
@@ -99,6 +102,7 @@ class CLI:
                 break
             if words:
                 self._dispatch(self.shell_commands, words)
+        self._wallets.stop_updates()
         return ExitCode.OK
 
     def _dispatch(self, commands: dict[str, Callable[..., None]], words: list[str]) -> ExitCode:
@@ -217,6 +221,8 @@ class CLI:
         _, mnemonic = self._wallets.create_wallet(session, name, self._network, int(words))
         print(self._locator.get("msg.wallet_created", name=name))
         print(self._locator.get("msg.mnemonic", mnemonic=mnemonic))
+        while not self._confirm(self._locator.get("msg.mnemonic_saved")):
+            pass
 
     def restore_wallet(self, name: str) -> None:
         mnemonic = getpass.getpass(self._locator.get("prompt.mnemonic"))

@@ -78,6 +78,10 @@ class AuthService:
 
         self._db.reset_login_attempts(username)
         # Masterkey bleibt im CryptoService gesetzt bis Session.close()
+        self._db.load_wallets(user)
+        for w in user.get_wallets():
+            self._db.load_addresses_transactions(w)
+        # Load Wallets in Memory
         return Session(user, self._crypto.derive_encryption_key(), self._crypto)
 
     def _backoff(self, username: str) -> float:

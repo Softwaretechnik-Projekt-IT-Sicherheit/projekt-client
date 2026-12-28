@@ -1,4 +1,6 @@
+import time
 from datetime import datetime
+from threading import Thread
 
 from wallet.application.session import Session
 from wallet.application.transaction_validator import TransactionValidator
@@ -6,7 +8,6 @@ from wallet.domain.address import Address
 from wallet.domain.amount import Amount
 from wallet.domain.enums import Network, TxStatus
 from wallet.domain.transaction import Transaction
-from wallet.domain.user import User
 from wallet.domain.wallet import Wallet
 from wallet.infrastructure.blockchain_client import BlockchainClient
 from wallet.infrastructure.database import Database
@@ -14,6 +15,7 @@ from wallet.infrastructure.key_manager import CHANGE_CHAIN, RECEIVE_CHAIN, KeyMa
 
 ALLOWED_WORD_COUNTS = (12, 24)
 FIRST_ADDRESS_INDEX = 0
+UPDATE_RATE = 60  # update rate in seconds
 
 
 class WalletService:
@@ -28,6 +30,9 @@ class WalletService:
         self._keys: KeyManager = keys
         self._chain: BlockchainClient = chain
         self._validator: TransactionValidator = validator
+        self._update_thread: Thread | None = None
+        self._stop_thread = False
+        self._db_for_thread: Database | None = None  # needed because SQLite connection works only in one thread
 
     def create_wallet(self, session: Session, name: str, network: Network, words: int = 12) -> tuple[Wallet, str]:
 
@@ -132,13 +137,14 @@ class WalletService:
         raise NotImplementedError
 
     # Can be run as Thread
-    def update_wallet(self, session: Session, wallet: Wallet, user: User) -> None:
+    def update_wallet(self, session: Session, wallet: Wallet) -> None:
+        user = session.user
         for address in wallet.get_addresses():
             # Change-Addresses with no money are ignored
             if address.is_refund_address() and address.get_balance().to_btc() == "0.00000000":
                 continue
             max_txid = ""
-            newest_creation_time = datetime.min  # To find newest
+            newest_creation_time = datetime.strptime("2000", "%Y")  # Time before Bitcoin
             for trans in address.get_transactions():
                 # Look if broadcasted transaction got confirmed
                 if (
@@ -155,4 +161,26 @@ class WalletService:
             self._chain.collect_transactions([address], [max_txid])
             address.set_balance(self._chain.get_balances([address.get_address()])[address.get_address()])
             address.set_updated_at(datetime.now())
-        self._db.save_user(user)
+        if self._db_for_thread is not None:
+            self._db_for_thread.save_user(user)
+
+    def start_updates(self, session: Session) -> None:
+        self._update_thread = Thread(target=self.update_user, args=(session,), daemon=True)
+        self._update_thread.start()
+
+    def stop_updates(self) -> None:
+        if self._update_thread is not None:
+            self._stop_thread = True  # In Python no direct way to kill thread
+
+    def update_user(self, session: Session) -> None:
+        if self._db_for_thread is None:
+            self._db_for_thread = Database(self._db.get_path(), session._crypto)
+        while True:
+            start = time.time()  # Time for delay culculation
+            for wallet in session.user.get_wallets():
+                if not session.is_open or self._stop_thread:  # If session is closed, stop thread
+                    return
+                self.update_wallet(session, wallet)
+
+            if time.time() - start < UPDATE_RATE:
+                time.sleep(UPDATE_RATE - (time.time() - start))  # wait until Updatetime is up

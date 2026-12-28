@@ -16,6 +16,7 @@
     "logged_out": "Abgemeldet.",
     "wallet_created": "Wallet {name} wurde erstellt.",
     "mnemonic": "Notiere diese Wiederherstellungsphrase offline. Sie wird nicht erneut angezeigt:\n{mnemonic}",
+    "mnemonic_saved": "Wiederherstellungsphrase notiert?",
     "wallet_restored": "Wallet {name} wurde wiederhergestellt.",
     "address": "Empfangsadresse: {address}",
     "balance": "Kontostand: {btc} BTC",
