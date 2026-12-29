@@ -122,8 +122,8 @@ class WalletService:
                 address_counter += 1
         return addresses
 
-    def get_balance(self, session: Session, wallet: Wallet) -> Amount:
-        raise NotImplementedError
+    # def get_balance(self, session: Session, wallet: Wallet) -> Amount:
+    #     raise NotImplementedError
 
     def build_transaction(self, session: Session, wallet: Wallet, to: str, amount: Amount) -> Transaction:
         raise NotImplementedError

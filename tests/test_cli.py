@@ -1,5 +1,6 @@
 """Tests für das CLI-Grundgerüst: Registry, Shell, Bestätigung, Fehlerbehandlung."""
 
+from datetime import datetime
 from unittest.mock import MagicMock
 
 import pytest
@@ -13,13 +14,14 @@ from wallet.application import (
     Session,
     UsernameTakenError,
 )
-from wallet.domain import Amount, Network, User, Wallet
+from wallet.domain import Address, Amount, Network, User, Wallet
 from wallet.domain.amount_errors import InvalidAmountError
 from wallet.infrastructure import CryptoService, NetworkUnavailableError
 from wallet.presentation import CLI, Locale
 from wallet.presentation.cli import ExitCode
 
 SEED_WORDS = "abandon ability able about above absent absorb abstract absurd abuse access accident"
+time_now = 1284286794
 
 
 @pytest.fixture
@@ -31,6 +33,9 @@ def crypto() -> MagicMock:
 def session(crypto: MagicMock) -> Session:
     user = User("alice", b"hash", b"salt")
     user.add_wallet(Wallet("spar", Network.TESTNET, "xpub", "prkey"))
+    user.get_wallet("spar").add_address(
+        Address("address", Amount.from_str("0,1"), datetime.fromtimestamp(time_now), "prvkey", False)
+    )
     return Session(user, bytes(32), crypto)
 
 
@@ -166,7 +171,7 @@ def test_login_starts_shell_until_logout(
     out = capsys.readouterr().out
     assert "Kontostand" in out
     assert "Abgemeldet" in out
-    wallets.get_balance.assert_called_once()  # nach logout keine weiteren Befehle
+    wallets.get_balance.assert_not_called()  # nach logout keine weiteren Befehle
 
 
 def test_shell_keeps_running_after_errors(
@@ -294,3 +299,28 @@ def test_send_broadcasts_only_after_ja(
     assert wallets.broadcast.called is broadcast
     assert ("txid123" in out) is broadcast
     assert ("Abgebrochen" in out) is not broadcast
+
+
+def test_get_address_all(
+    cli: CLI,
+    wallets: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    feed(monkeypatch, "address --all spar")
+    cli.main(["login", "alice"])
+    out = capsys.readouterr().out
+    assert "address" in out
+
+
+def test_get_balance(
+    cli: CLI,
+    wallets: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    feed(monkeypatch, "balance spar")
+    cli.main(["login", "alice"])
+    out = capsys.readouterr().out
+    assert "0.10000000 BTC" in out
+    assert str(datetime.fromtimestamp(time_now).strftime("%d.%m.%Y %H:%M:%S")) in out

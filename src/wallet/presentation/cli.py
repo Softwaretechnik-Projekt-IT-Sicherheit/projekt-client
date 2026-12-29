@@ -7,6 +7,7 @@ import inspect
 import math
 import sys
 from collections.abc import Callable
+from datetime import UTC, datetime
 from enum import IntEnum
 
 from wallet.application import (
@@ -70,6 +71,7 @@ class CLI:
             "balance": self.show_balance,
             "send": self.send,
             "history": self.show_transactions,
+            "wallets": self.show_wallets,
             "logout": self.logout,
             "exit": self.logout,
         }
@@ -223,15 +225,38 @@ class CLI:
         self._wallets.restore_wallet(self._current_session(), name, mnemonic, self._network)
         print(self._locator.get("msg.wallet_restored", name=name))
 
-    def show_address(self, name: str, new: bool = False) -> None:
+    def show_address(self, name: str, new: bool = False, all: bool = False) -> None:
         wallet = self._wallet(name)
         receiving = [a for a in wallet.get_addresses() if not a.is_refund_address()]
-        address = self._wallets.new_address(self._current_session(), wallet) if new or not receiving else receiving[-1]
-        print(self._locator.get("msg.address", address=address.get_address()))
+        if new or not all:
+            address = self._wallets.new_address(self._current_session(), wallet) if new or not receiving else receiving[-1]
+            print(self._locator.get("msg.address", address=address.get_address()))
+        else:
+            for num, address in enumerate(receiving):
+                print(f"{num + 1}. {self._locator.get('msg.address', address=address.get_address())}")
 
     def show_balance(self, name: str) -> None:
-        balance = self._wallets.get_balance(self._current_session(), self._wallet(name))
-        print(self._locator.get("msg.balance", btc=balance.to_btc()))
+        balance = self._wallet(name).total_balance()
+        if len(self._wallet(name).get_addresses()) == 0:
+            print(self._locator.get("msg.balance", btc=balance.to_btc()))
+        else:
+            # get last aktualisation
+            last_update = datetime.strptime("2000", "%Y")
+            last_update = last_update.replace(tzinfo=UTC)
+            for address in self._wallet(name).get_addresses():
+                address_time = address.get_updated_at().replace(tzinfo=UTC)
+                if last_update < address_time:
+                    last_update = address_time
+
+            print(
+                self._locator.get(
+                    "msg.balance_with_time", btc=balance.to_btc(), time=last_update.strftime("%d.%m.%Y %H:%M:%S")
+                )
+            )
+
+    def show_wallets(self) -> None:
+        for w in self._current_session().user.get_wallets():
+            print(w.get_name())
 
     def show_transactions(self, name: str) -> None:
         # shortcut: WalletService kann noch keine Transaktionen auflisten; mit dem History-Ticket
