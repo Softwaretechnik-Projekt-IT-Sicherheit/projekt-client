@@ -19,6 +19,7 @@
     "wallet_restored": "Wallet {name} wurde wiederhergestellt.",
     "address": "Empfangsadresse: {address}",
     "balance": "Kontostand: {btc} BTC",
+    "balance_with_time": "Kontostand: {btc} BTC (stand {time})",
     "send_question": "{btc} BTC an {to} senden (Gebühr: {fee} BTC)?",
     "sent": "Transaktion gesendet: {txid}",
     "aborted": "Abgebrochen."
@@ -49,6 +50,7 @@
     "address": "address <wallet> [--new]",
     "balance": "balance <wallet>",
     "send": "send <wallet> <adresse> <betrag>",
+    "wallets": "wallets",
     "history": "history <wallet>",
     "logout": "logout"
   },
@@ -62,6 +64,7 @@
     "address": "Zeigt die Empfangsadresse eines Wallets an. Mit --new wird eine neue Adresse erzeugt.",
     "balance": "Zeigt den Kontostand eines Wallets an.",
     "send": "Sendet einen Betrag in BTC an eine Bitcoin-Adresse. Vor dem Senden wird eine Bestätigung abgefragt.",
+    "wallets": "Zeigt alle Wallets an.",
     "history": "Zeigt die Transaktionen eines Wallets an.",
     "logout": "Meldet den Benutzer ab."
   }
