@@ -27,7 +27,7 @@
     "transaction_from": "Von:",
     "transaction_address": "\tAdresse: {address}, {btc} BTC",
     "transaction_to": "Nach:",
-    "transaction_foot": "Gebühren: {btc} BTC\nGesamteeinzahlungen: {inputs}\nGesamtauszahlungen: {outputs}"
+    "transaction_foot": "Gebühren: {btc} BTC\nGesamteeinzahlungen: {inputs} BTC\nGesamtauszahlungen: {outputs} BTC"
   },
   "error": {
     "unknown_command": "Unbekannter Befehl: {command}. Mit 'help' siehst du alle Befehle.",

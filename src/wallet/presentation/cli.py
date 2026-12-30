@@ -235,7 +235,7 @@ class CLI:
         balance = self._wallets.get_balance(self._current_session(), self._wallet(name))
         print(self._locator.get("msg.balance", btc=balance.to_btc()))
 
-    def show_transactions(self, name: str, txid: str | None=None) -> None:
+    def show_transactions(self, name: str, txid: str | None = None) -> None:
         # collect transactions from addresses
         transactions: list[Transaction] = list()
         for address in self._wallet(name).get_addresses():
