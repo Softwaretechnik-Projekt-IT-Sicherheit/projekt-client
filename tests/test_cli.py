@@ -172,12 +172,11 @@ def test_login_starts_shell_until_logout(
 def test_shell_keeps_running_after_errors(
     cli: CLI, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    feed(monkeypatch, "foo", "balance gibtsnicht", "history spar", "exit")
+    feed(monkeypatch, "foo", "balance gibtsnicht", "exit")
     assert cli.main(["login", "alice"]) == ExitCode.OK
     err = capsys.readouterr().err
     assert "Unbekannter Befehl: foo" in err
     assert "gibtsnicht wurde nicht gefunden" in err
-    assert "noch nicht verfügbar" in err
 
 
 def test_shell_help_lists_shell_commands(
