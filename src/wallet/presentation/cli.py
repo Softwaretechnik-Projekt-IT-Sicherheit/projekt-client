@@ -20,10 +20,12 @@ from wallet.application import (
     UsernameTakenError,
     WalletService,
 )
-from wallet.domain import Amount, Network, Wallet
+from wallet.domain import Amount, Network, Transaction, Wallet
 from wallet.domain.amount_errors import AmountError
 from wallet.infrastructure import BlockchainError
 from wallet.presentation.locale import Locale
+
+TXID_DISPLAY_LENGTH = 10
 
 
 class ExitCode(IntEnum):
@@ -233,9 +235,91 @@ class CLI:
         balance = self._wallets.get_balance(self._current_session(), self._wallet(name))
         print(self._locator.get("msg.balance", btc=balance.to_btc()))
 
-    def show_transactions(self, name: str) -> None:
-        # shortcut: WalletService kann noch keine Transaktionen auflisten; mit dem History-Ticket
-        raise NotImplementedError
+    def show_transactions(self, name: str, txid: str | None = None) -> None:
+        # collect transactions from addresses
+        transactions: list[Transaction] = list()
+        for address in self._wallet(name).get_addresses():
+            for trans in address.get_transactions():
+                if trans not in transactions:
+                    transactions.append(trans)
+
+        if txid is None:
+            # sort transactions by date
+            transactions_sorted = sorted(transactions, key=lambda t: t.get_created_at())
+
+            # display Transactions
+            for transaction in transactions_sorted:
+                txid = ""
+                if transaction.get_txid() is not None:
+                    txid = str(transaction.get_txid())[:TXID_DISPLAY_LENGTH]
+                amount = Amount.from_str("0")
+                for a in transaction.get_from_amount():
+                    amount += a
+                print(
+                    self._locator.get(
+                        "msg.transaction",
+                        date=transaction.get_created_at().strftime("%d.%m.%Y %H:%M:%S"),
+                        txid=txid,
+                        btc=amount.to_btc(),
+                        fee=transaction.get_fee().to_btc(),
+                        status=str(transaction.get_status().value),
+                    )
+                )
+        else:
+            transaction = None
+            for t in transactions:
+                if (foo := t.get_txid()) is not None and foo[:TXID_DISPLAY_LENGTH] == txid:
+                    transaction = t
+
+            if transaction is None:
+                print(self._locator.get("error.txid_not_found", txid=txid))
+                return
+
+            # Print Details
+            print(
+                self._locator.get(
+                    "msg.transaction_head",
+                    txid=transaction.get_txid(),
+                    date=transaction.get_created_at().strftime("%d.%m.%Y %H:%M:%S"),
+                    status=transaction.get_status().value,
+                )
+            )
+            print(self._locator.get("msg.transaction_from"))
+            for i in range(len(transaction.get_from_address())):
+                print(
+                    self._locator.get(
+                        "msg.transaction_address",
+                        address=transaction.get_from_address()[i],
+                        btc=transaction.get_from_amount()[i].to_btc(),
+                    )
+                )
+
+            print(self._locator.get("msg.transaction_to"))
+            for i in range(len(transaction.get_to_address())):
+                print(
+                    self._locator.get(
+                        "msg.transaction_address",
+                        address=transaction.get_to_address()[i],
+                        btc=transaction.get_amount()[i].to_btc(),
+                    )
+                )
+
+            total_inputs = Amount.from_str("0")
+            for a in transaction.get_from_amount():
+                total_inputs += a
+
+            total_outputs = Amount.from_str("0")
+            for a in transaction.get_amount():
+                total_outputs += a
+
+            print(
+                self._locator.get(
+                    "msg.transaction_foot",
+                    btc=transaction.get_fee().to_btc(),
+                    inputs=total_inputs.to_btc(),
+                    outputs=total_outputs.to_btc(),
+                )
+            )
 
     def send(self, name: str, to: str, amount: str) -> None:
         value = Amount.from_str(amount)

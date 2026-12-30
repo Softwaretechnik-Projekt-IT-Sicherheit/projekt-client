@@ -1,5 +1,6 @@
 """Tests für das CLI-Grundgerüst: Registry, Shell, Bestätigung, Fehlerbehandlung."""
 
+from datetime import datetime
 from unittest.mock import MagicMock
 
 import pytest
@@ -13,7 +14,7 @@ from wallet.application import (
     Session,
     UsernameTakenError,
 )
-from wallet.domain import Amount, Network, User, Wallet
+from wallet.domain import Address, Amount, Network, Transaction, TxStatus, User, Wallet
 from wallet.domain.amount_errors import InvalidAmountError
 from wallet.infrastructure import CryptoService, NetworkUnavailableError
 from wallet.presentation import CLI, Locale
@@ -28,9 +29,52 @@ def crypto() -> MagicMock:
 
 
 @pytest.fixture
-def session(crypto: MagicMock) -> Session:
+def transactions() -> list[Transaction]:
+    t1 = Transaction(
+        Amount.from_str("0.00012"),
+        TxStatus.CONFIRMED,
+        created_at=datetime.strptime("01.01.2020 01:12:24", "%d.%m.%Y %H:%M:%S"),
+        change_address=None,
+        txid="abcdefghijklmnopqrstuvwxyzäöüß,.",
+    )
+    t2 = Transaction(
+        Amount.from_str("0.00024"),
+        TxStatus.BROADCAST,
+        created_at=datetime.strptime("01.03.2020 12:24:48", "%d.%m.%Y %H:%M:%S"),
+        change_address=None,
+        txid="ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜẞ;:",
+    )
+    t3 = Transaction(
+        Amount.from_str("0.00021"),
+        TxStatus.DRAFT,
+        created_at=datetime.strptime("01.06.2020 13:36:55", "%d.%m.%Y %H:%M:%S"),
+        change_address=None,
+        txid="AbCdEfGhIjKlMnOpQrStUvWxYzÄöÜß;.",
+    )
+    t1.add_from_address("qwertzuiopü", Amount.from_str("2"))
+    t1.add_to_address("address", Amount.from_str("1.9"))
+
+    t2.add_from_address("address", Amount.from_str("1"))
+    t2.add_to_address("asdfghjklöä", Amount.from_str("0.4"))
+    t2.add_to_address("yxcvbnm,.-<", Amount.from_str("0.5"))
+
+    t3.add_from_address("address", Amount.from_str("0.9"))
+    t3.add_to_address("qwertzuiopü", Amount.from_str("0.8"))
+    return [t1, t2, t3]
+
+
+@pytest.fixture
+def session(crypto: MagicMock, transactions: list[Transaction]) -> Session:
     user = User("alice", b"hash", b"salt")
     user.add_wallet(Wallet("spar", Network.TESTNET, "xpub", "prkey"))
+    user.get_wallet("spar").add_address(Address("address", Amount.from_str("0,1"), 10, "prvkey", False))
+    a = user.get_wallet("spar").get_addresses()[0]
+    t1 = transactions[0]
+    t2 = transactions[1]
+    t3 = transactions[2]
+    a.add_transaction(t1)
+    a.add_transaction(t2)
+    a.add_transaction(t3)
     return Session(user, bytes(32), crypto)
 
 
@@ -172,12 +216,11 @@ def test_login_starts_shell_until_logout(
 def test_shell_keeps_running_after_errors(
     cli: CLI, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    feed(monkeypatch, "foo", "balance gibtsnicht", "history spar", "exit")
+    feed(monkeypatch, "foo", "balance gibtsnicht", "exit")
     assert cli.main(["login", "alice"]) == ExitCode.OK
     err = capsys.readouterr().err
     assert "Unbekannter Befehl: foo" in err
     assert "gibtsnicht wurde nicht gefunden" in err
-    assert "noch nicht verfügbar" in err
 
 
 def test_shell_help_lists_shell_commands(
@@ -294,3 +337,57 @@ def test_send_broadcasts_only_after_ja(
     assert wallets.broadcast.called is broadcast
     assert ("txid123" in out) is broadcast
     assert ("Abgebrochen" in out) is not broadcast
+
+
+def test_display_history(
+    cli: CLI,
+    wallets: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    transactions: list[Transaction],
+) -> None:
+    t1, t2, t3 = transactions
+    feed(monkeypatch, "history spar")
+    cli.main(["login", "alice"])
+    assert (
+        f"{t1.get_created_at().strftime('%d.%m.%Y %H:%M:%S')}: {t1.get_txid()[:10]}"
+        f" mit 2.00000000 BTC und einer Gebühr von {t1.get_fee().to_btc()} BTC (Status: {t1.get_status().value})\n"
+        f"{t2.get_created_at().strftime('%d.%m.%Y %H:%M:%S')}: {t2.get_txid()[:10]}"
+        f" mit 1.00000000 BTC und einer Gebühr von {t2.get_fee().to_btc()} BTC (Status: {t2.get_status().value})\n"
+        f"{t3.get_created_at().strftime('%d.%m.%Y %H:%M:%S')}: {t3.get_txid()[:10]}"
+        f" mit 0.90000000 BTC und einer Gebühr von {t3.get_fee().to_btc()} BTC (Status: {t3.get_status().value})"
+        in capsys.readouterr().out
+    )
+
+
+def test_display_history_of_txid(
+    cli: CLI,
+    wallets: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    transactions: list[Transaction],
+) -> None:
+    t1 = transactions[0]
+    feed(monkeypatch, f"history spar {t1.get_txid()[:10]}")
+    cli.main(["login", "alice"])
+    assert (
+        f"Transaktion: {t1.get_txid()}\nGesendet am: {t1.get_created_at().strftime('%d.%m.%Y %H:%M:%S')}\n"
+        f"Status: {t1.get_status().value}\nVon:\n"
+        f"\tAdresse: {t1.get_from_address()[0]}, {t1.get_from_amount()[0].to_btc()} BTC\n"
+        f"Nach:\n"
+        f"\tAdresse: {t1.get_to_address()[0]}, {t1.get_amount()[0].to_btc()} BTC\n"
+        f"Gebühren: {t1.get_fee().to_btc()} BTC\nGesamteeinzahlungen: 2.00000000 BTC\nGesamtauszahlungen: 1.90000000 BTC"
+        in capsys.readouterr().out
+    )
+
+
+def test_display_history_of_wrong_txid(
+    cli: CLI,
+    wallets: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    transactions: list[Transaction],
+) -> None:
+    feed(monkeypatch, "history spar zyxwvutsrq")
+    cli.main(["login", "alice"])
+    assert "Transaktion mit TXID zyxwvutsrq nicht in Wallet" in capsys.readouterr().out

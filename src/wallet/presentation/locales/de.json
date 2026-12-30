@@ -20,8 +20,14 @@
     "address": "Empfangsadresse: {address}",
     "balance": "Kontostand: {btc} BTC",
     "send_question": "{btc} BTC an {to} senden (Gebühr: {fee} BTC)?",
+    "transaction": "{date}: {txid} mit {btc} BTC und einer Gebühr von {fee} BTC (Status: {status})",
     "sent": "Transaktion gesendet: {txid}",
-    "aborted": "Abgebrochen."
+    "aborted": "Abgebrochen.",
+    "transaction_head": "Transaktion: {txid}\nGesendet am: {date}\nStatus: {status}",
+    "transaction_from": "Von:",
+    "transaction_address": "\tAdresse: {address}, {btc} BTC",
+    "transaction_to": "Nach:",
+    "transaction_foot": "Gebühren: {btc} BTC\nGesamteeinzahlungen: {inputs} BTC\nGesamtauszahlungen: {outputs} BTC"
   },
   "error": {
     "unknown_command": "Unbekannter Befehl: {command}. Mit 'help' siehst du alle Befehle.",
@@ -37,7 +43,8 @@
     "invalid_amount": "Ungültiger Betrag.",
     "network": "Keine Verbindung zur Blockchain. Bitte Internetverbindung prüfen.",
     "not_available": "Diese Funktion ist noch nicht verfügbar.",
-    "unexpected": "Ein unerwarteter Fehler ist aufgetreten."
+    "unexpected": "Ein unerwarteter Fehler ist aufgetreten.",
+    "txid_not_found": "Transaktion mit TXID {txid} nicht in Wallet"
   },
   "usage": {
     "help": "help",
