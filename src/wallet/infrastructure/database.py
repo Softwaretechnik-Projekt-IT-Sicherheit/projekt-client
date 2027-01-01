@@ -472,7 +472,6 @@ class Database:
 
         cursor.close()
 
-    # Save a single new Address and count up the chain index atomically
     def save_new_address(self, wallet: Wallet, address: Address, chain: int) -> None:
         """Speichert eine neue Adresse und erhöht den Index-Zähler der Chain atomar.
 

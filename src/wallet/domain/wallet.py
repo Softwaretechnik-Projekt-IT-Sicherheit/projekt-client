@@ -28,16 +28,13 @@ class Wallet:
         prkey: str,
         index: int = 0,
         id: int | None = None,
-        change_index: int = -1,
+        change_index: int = -1,  # neu angelegte Wallets haben keine Wechselgeldadresse, daher start -1
     ):
         self._name = name
         self._network = network
         self._id = id
         self._xpub = xpub
         self._prkey = prkey
-        # Zähler je Chain = zuletzt vergebener Index der Chain.
-        # Empfang: create_wallet vergibt sofort Index 0, daher Start 0.
-        # Wechselgeld: frisch angelegte Wallets haben noch keine Change-Adresse, daher Start -1.
         self._index = index
         self._change_index = change_index
         self._addresses = []

@@ -6,7 +6,7 @@ import pytest
 
 from wallet.domain.address import Address
 from wallet.domain.amount import Amount
-from wallet.domain.enums import Network, TxStatus
+from wallet.domain.enums import CHANGE_CHAIN, RECEIVE_CHAIN, Network, TxStatus
 from wallet.domain.transaction import Transaction
 from wallet.domain.user import User
 from wallet.domain.wallet import Wallet
@@ -246,24 +246,24 @@ def test_address_add_transaction(create_address, create_transaction) -> None:
     assert address.get_transactions() == [create_transaction]
 
 
-# Getrennte Zähler je Chain (T0013): Empfang (chain 0) und Wechselgeld (chain 1) zählen unabhängig.
+# Getrennte Zähler je Chain: Empfang (chain 0) und Wechselgeld (chain 1) zählen unabhängig.
 # Frisch angelegte Wallet: Empfangs-Index 0 ist durch create_wallet vergeben, Wechselgeld noch nicht (-1).
 def test_wallet_index_per_chain(create_wallet) -> None:
     wallet = create_wallet
 
-    assert wallet.next_index(0) == 1
-    assert wallet.next_index(1) == 0
+    assert wallet.next_index(RECEIVE_CHAIN) == 1
+    assert wallet.next_index(CHANGE_CHAIN) == 0
     assert wallet.get_index() == 0
     assert wallet.get_change_index() == -1
 
-    wallet.increment_index(1)
-    assert wallet.next_index(1) == 1
+    wallet.increment_index(CHANGE_CHAIN)
+    assert wallet.next_index(CHANGE_CHAIN) == 1
     assert wallet.get_change_index() == 0
     # Empfangs-Zähler bleibt unverändert
-    assert wallet.next_index(0) == 1
+    assert wallet.next_index(RECEIVE_CHAIN) == 1
     assert wallet.get_index() == 0
 
-    wallet.increment_index(0)
+    wallet.increment_index(RECEIVE_CHAIN)
     assert wallet.get_index() == 1
     assert wallet.get_change_index() == 0
 

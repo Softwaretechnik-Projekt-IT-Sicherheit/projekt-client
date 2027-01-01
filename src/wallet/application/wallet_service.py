@@ -98,7 +98,7 @@ class WalletService:
         """Leitet eine neue Adresse aus dem xpub ab und speichert sie atomar mit hochgezähltem Index.
 
         Die Adresse selbst entsteht ausschließlich aus dem xpub (öffentliche
-        BIP32-Ableitung, /PAK040/); der private Schlüssel der Adresse wird wie bei
+        BIP32-Ableitung); der private Schlüssel der Adresse wird wie bei
         create_wallet aus dem xprv des Wallets abgeleitet. Wechselgeldadressen
         (change=True) liegen auf chain 1 und werden mit refund_address=True
         gespeichert. Adresse und Index-Update gehen in einer DB-Transaktion

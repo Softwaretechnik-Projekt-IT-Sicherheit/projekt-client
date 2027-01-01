@@ -1,4 +1,4 @@
-"""Tests für T0013: fortlaufend neue Adressen aus dem xpub ableiten und atomar speichern (/PAK040/)."""
+"""Fortlaufend neue Adressen aus dem xpub ableiten und atomar speichern."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import pytest
 
 from wallet.application import Session, TransactionValidator, WalletService
 from wallet.domain import Address, Amount, Network, User, Wallet
+from wallet.domain.enums import CHANGE_CHAIN, RECEIVE_CHAIN
 from wallet.infrastructure import BlockchainClient, CryptoService, Database, KeyManager
 from wallet.presentation import CLI, Locale
 from wallet.presentation.cli import ExitCode
@@ -81,20 +82,23 @@ def feed(monkeypatch: pytest.MonkeyPatch, *lines: str) -> None:
     monkeypatch.setattr("builtins.input", fake_input)
 
 
-# /PAK040/: Dreimal new_address liefert drei verschiedene Adressen.
-# Die erwarteten Adressen werden allein aus dem xpub abgeleitet (kein privater Schlüssel nötig).
-def test_pak040_three_new_addresses_are_distinct(service: WalletService, session: Session, keys: KeyManager) -> None:
+# Dreimal new_address liefert drei verschiedene Adressen mit jeweils eigenem privatem Schlüssel.
+# Die Keys entsprechen der unabhängigen Ableitung aus dem xprv des Wallets.
+def test_three_new_addresses_are_distinct(service: WalletService, session: Session, keys: KeyManager) -> None:
     wallet, _ = service.create_wallet(session, "Sparen", Network.TESTNET)
-    first = wallet.get_addresses()[0].get_address()
+    first = wallet.get_addresses()[0]
 
-    addresses = [service.new_address(session, wallet) for _ in range(3)]
+    addresses = [first] + [service.new_address(session, wallet) for _ in range(3)]
 
-    assert len({a.get_address() for a in addresses}) == 3
-    assert first not in {a.get_address() for a in addresses}
-    expected = [keys.derive_address(wallet.get_xpub(), 0, index) for index in (1, 2, 3)]
+    assert len({a.get_address() for a in addresses}) == 4
+    expected = [keys.derive_address(wallet.get_xpub(), 0, index) for index in range(4)]
     assert [a.get_address() for a in addresses] == expected
     for address in addresses:
         assert BECH32_TESTNET.match(address.get_address())
+
+    prkeys = [a.get_prkey() for a in addresses]
+    assert len(set(prkeys)) == len(prkeys)
+    assert prkeys == [keys.derive_private_key(wallet.get_prkey(), 0, index) for index in range(4)]
 
 
 # new_address speichert über die DB, hängt die Adresse ans Wallet und zählt den Empfangs-Index hoch
@@ -114,7 +118,7 @@ def test_new_address_persists_and_counts_up(service: WalletService, session: Ses
     assert address.get_prkey() == service._keys.derive_private_key(wallet.get_prkey(), 0, 1)
 
 
-# Wechselgeldadressen (change=True): chain 1, refund_address=True, eigener unabhängiger Zähler
+# Wechselgeldadressen (change=True), refund_address=True, eigener unabhängiger Zähler
 def test_new_change_address_uses_change_chain(
     service: WalletService, session: Session, keys: KeyManager, db: FakeDatabase
 ) -> None:
@@ -125,17 +129,18 @@ def test_new_change_address_uses_change_chain(
     assert change.is_refund_address() is True
     assert change.get_address() == keys.derive_address(wallet.get_xpub(), 1, 0)
     assert change.get_prkey() == keys.derive_private_key(wallet.get_prkey(), 1, 0)
+    assert change.get_prkey() != wallet.get_addresses()[0].get_prkey()  # anderer Key als (0,0) trotz gleichem Index
     assert wallet.get_change_index() == 0
     assert wallet.get_index() == 0  # Empfangs-Zähler unverändert
-    assert db.new_addresses == [("Sparen", change.get_address(), 1)]
+    assert db.new_addresses == [("Sparen", change.get_address(), CHANGE_CHAIN)]
 
     # Empfangs- und Wechselgeld-Zähler laufen unabhängig voneinander
     receive = service.new_address(session, wallet)
-    assert receive.get_address() == keys.derive_address(wallet.get_xpub(), 0, 1)
+    assert receive.get_address() == keys.derive_address(wallet.get_xpub(), RECEIVE_CHAIN, 1)
     assert wallet.get_change_index() == 0
 
     second_change = service.new_address(session, wallet, change=True)
-    assert second_change.get_address() == keys.derive_address(wallet.get_xpub(), 1, 1)
+    assert second_change.get_address() == keys.derive_address(wallet.get_xpub(), CHANGE_CHAIN, 1)
     assert second_change.get_address() != change.get_address()
     assert wallet.get_index() == 1
 
@@ -158,8 +163,8 @@ def test_new_address_db_error_leaves_domain_untouched(
     assert db.new_addresses == []
 
 
-# /PAK040/ auf CLI-Ebene: dreimal "address <wallet> --new" zeigt drei verschiedene Adressen
-def test_pak040_cli_address_new_three_times(
+# Dreimal "address <wallet> --new" zeigt drei verschiedene Adressen
+def test_cli_address_new_three_times(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     service: WalletService,

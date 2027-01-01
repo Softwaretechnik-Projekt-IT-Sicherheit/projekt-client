@@ -14,5 +14,5 @@ class TxStatus(Enum):
     CONFIRMED = "CONFIRMED"
 
 
-RECEIVE_CHAIN = 0  # chain 0 = Empfangsadressen
-CHANGE_CHAIN = 1  # chain 1 = Wechselgeldadressen
+RECEIVE_CHAIN = 0
+CHANGE_CHAIN = 1
