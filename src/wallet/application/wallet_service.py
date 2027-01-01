@@ -4,13 +4,13 @@ from wallet.application.session import Session
 from wallet.application.transaction_validator import TransactionValidator
 from wallet.domain.address import Address
 from wallet.domain.amount import Amount
-from wallet.domain.enums import Network, TxStatus
+from wallet.domain.enums import CHANGE_CHAIN, RECEIVE_CHAIN, Network, TxStatus
 from wallet.domain.transaction import Transaction
 from wallet.domain.user import User
 from wallet.domain.wallet import Wallet
 from wallet.infrastructure.blockchain_client import BlockchainClient
 from wallet.infrastructure.database import Database
-from wallet.infrastructure.key_manager import CHANGE_CHAIN, RECEIVE_CHAIN, KeyManager
+from wallet.infrastructure.key_manager import KeyManager
 
 ALLOWED_WORD_COUNTS = (12, 24)
 FIRST_ADDRESS_INDEX = 0
@@ -86,7 +86,7 @@ class WalletService:
 
         for address in addresses:
             w.add_address(address)
-            w.increment_index()
+            w.increment_index(CHANGE_CHAIN if address.is_refund_address() else RECEIVE_CHAIN)
 
         self._chain.collect_transactions(w.get_addresses())
 
@@ -95,7 +95,29 @@ class WalletService:
         return w
 
     def new_address(self, session: Session, wallet: Wallet, change: bool = False) -> Address:
-        raise NotImplementedError
+        """Leitet eine neue Adresse aus dem xpub ab und speichert sie atomar mit hochgezähltem Index.
+
+        Die Adresse selbst entsteht ausschließlich aus dem xpub (öffentliche
+        BIP32-Ableitung); der private Schlüssel der Adresse wird wie bei
+        create_wallet aus dem xprv des Wallets abgeleitet. Wechselgeldadressen
+        (change=True) liegen auf chain 1 und werden mit refund_address=True
+        gespeichert. Adresse und Index-Update gehen in einer DB-Transaktion
+        (Database.save_new_address); erst danach werden die Domain-Objekte
+        fortgeschrieben, damit bei einem DB-Fehler kein Index verloren geht.
+        """
+        chain = CHANGE_CHAIN if change else RECEIVE_CHAIN
+        index = wallet.next_index(chain)
+        address = Address(
+            self._keys.derive_address(wallet.get_xpub(), chain, index),
+            Amount(0),
+            datetime.now(),
+            self._keys.derive_private_key(wallet.get_prkey(), chain, index),
+            refund_address=change,
+        )
+        self._db.save_new_address(wallet, address, chain)
+        wallet.add_address(address)
+        wallet.increment_index(chain)
+        return address
 
     def discover_addresses(self, session: Session, wallet: Wallet, gap_limit: int = 20) -> list[Address]:
         addresses = list()

@@ -12,3 +12,7 @@ class TxStatus(Enum):
     DRAFT = "DRAFT"
     BROADCAST = "BROADCAST"
     CONFIRMED = "CONFIRMED"
+
+
+RECEIVE_CHAIN = 0
+CHANGE_CHAIN = 1
