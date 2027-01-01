@@ -1,0 +1,1 @@
+ALTER TABLE Wallet ADD add_num_change INTEGER DEFAULT -1;	-- letzter vergebener Index der Wechselgeld-Chain (chain 1), -1 = noch keine

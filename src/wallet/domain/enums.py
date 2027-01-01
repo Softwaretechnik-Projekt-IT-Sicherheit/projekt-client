@@ -12,3 +12,7 @@ class TxStatus(Enum):
     DRAFT = "DRAFT"
     BROADCAST = "BROADCAST"
     CONFIRMED = "CONFIRMED"
+
+
+RECEIVE_CHAIN = 0  # chain 0 = Empfangsadressen
+CHANGE_CHAIN = 1  # chain 1 = Wechselgeldadressen

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from wallet.domain.address import Address
 from wallet.domain.amount import Amount
-from wallet.domain.enums import Network, TxStatus
+from wallet.domain.enums import CHANGE_CHAIN, RECEIVE_CHAIN, Network, TxStatus
 from wallet.domain.transaction import Transaction
 from wallet.domain.user import User
 from wallet.domain.wallet import Wallet
@@ -143,7 +143,7 @@ class Database:
 
         # Get all Wallets of User
         cursor.execute(
-            "SELECT id, name, network, prkey, xpub, add_num FROM Wallet WHERE user = ?",
+            "SELECT id, name, network, prkey, xpub, add_num, add_num_change FROM Wallet WHERE user = ?",
             (user.get_id(),),
         )
 
@@ -155,6 +155,7 @@ class Database:
                 self._crypto.decrypt(row[3], self._crypto.derive_encryption_key()).decode(),
                 int(row[5]),
                 id=int(row[0]),
+                change_index=int(row[6]),
             )
             user.add_wallet(wallet)
 
@@ -471,6 +472,43 @@ class Database:
 
         cursor.close()
 
+    # Save a single new Address and count up the chain index atomically
+    def save_new_address(self, wallet: Wallet, address: Address, chain: int) -> None:
+        """Speichert eine neue Adresse und erhöht den Index-Zähler der Chain atomar.
+
+        Adresse-INSERT und Index-UPDATE laufen in derselben Transaktion: Schlägt
+        eines fehl, wird beides zurückgerollt (kein vergebener Index ohne Adresse und
+        keine Adresse ohne hochgezählten Index). Der Zähler wird in SQL hochgezählt
+        (add_num = add_num + 1), nicht als gelesener Wert zurückgeschrieben.
+        """
+        if chain not in (RECEIVE_CHAIN, CHANGE_CHAIN):
+            raise ValueError("Ungültige chain")
+        if wallet.get_id() is None:
+            raise ValueError("Wallet ist noch nicht gespeichert")
+        with self._conn:  # Transaktion: bei Exception Rollback von UPDATE und INSERT
+            cursor = self._conn.cursor()
+            if chain == RECEIVE_CHAIN:
+                cursor.execute("UPDATE Wallet SET add_num = add_num + 1 WHERE id = ?", (wallet.get_id(),))
+            else:
+                cursor.execute("UPDATE Wallet SET add_num_change = add_num_change + 1 WHERE id = ?", (wallet.get_id(),))
+            cursor.execute(
+                """INSERT INTO Address (address, prkey, balance, updated_at, refund_address, wallet)
+                 VALUES (?, ?, ?, ?, ?, ?)""",
+                (
+                    self._crypto.encrypt(address.get_address().encode(), self._crypto.derive_encryption_key()),
+                    self._crypto.encrypt(address.get_prkey().encode(), self._crypto.derive_encryption_key()),
+                    self._crypto.encrypt(address.get_balance().to_btc().encode(), self._crypto.derive_encryption_key()),
+                    address.get_updated_at().timestamp(),
+                    int(address.is_refund_address()),
+                    wallet.get_id(),
+                ),
+            )
+            new_id = cursor.lastrowid
+            if new_id is None:  # SQLite vergibt bei INSERT immer eine Rowid
+                raise RuntimeError("Adresse konnte nicht gespeichert werden")
+            address.set_id(new_id)
+            cursor.close()
+
     # Save alle Wallets of User
     def save_wallet(self, user: User) -> None:
 
@@ -480,14 +518,15 @@ class Database:
             # Look if Wallet is New
             if wallet.get_id() is None:
                 cursor.execute(
-                    """INSERT INTO Wallet (name, network, prkey, xpub, add_num, user)
-                     VALUES (?, ?, ?, ?, ?, ?)""",
+                    """INSERT INTO Wallet (name, network, prkey, xpub, add_num, add_num_change, user)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)""",
                     (
                         self._crypto.encrypt(wallet.get_name().encode(), self._crypto.derive_encryption_key()),
                         wallet.get_network().value,
                         self._crypto.encrypt(wallet.get_prkey().encode(), self._crypto.derive_encryption_key()),
                         self._crypto.encrypt(wallet.get_xpub().encode(), self._crypto.derive_encryption_key()),
                         wallet.get_index(),
+                        wallet.get_change_index(),
                         user.get_id(),
                     ),
                 )

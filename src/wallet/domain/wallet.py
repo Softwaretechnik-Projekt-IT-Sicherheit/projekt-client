@@ -5,7 +5,7 @@ from threading import Lock
 
 from wallet.domain.address import Address
 from wallet.domain.amount import Amount
-from wallet.domain.enums import Network
+from wallet.domain.enums import CHANGE_CHAIN, RECEIVE_CHAIN, Network
 
 
 @dataclass
@@ -17,6 +17,7 @@ class Wallet:
     _id: int | None = None
     _addresses: list[Address] = field(default_factory=list)
     _index: int = 0
+    _change_index: int = -1
     _lock_address_change: Lock = field(default_factory=Lock)
 
     def __init__(
@@ -27,21 +28,37 @@ class Wallet:
         prkey: str,
         index: int = 0,
         id: int | None = None,
+        change_index: int = -1,
     ):
         self._name = name
         self._network = network
         self._id = id
         self._xpub = xpub
         self._prkey = prkey
+        # Zähler je Chain = zuletzt vergebener Index der Chain.
+        # Empfang: create_wallet vergibt sofort Index 0, daher Start 0.
+        # Wechselgeld: frisch angelegte Wallets haben noch keine Change-Adresse, daher Start -1.
         self._index = index
+        self._change_index = change_index
         self._addresses = []
         self._lock_address_change = Lock()
 
-    def next_index(self) -> int:
-        return self._index + 1
+    def next_index(self, chain: int = RECEIVE_CHAIN) -> int:
+        """Nächster freier Ableitungsindex der Chain (zuletzt vergebener Index + 1)."""
+        if chain == RECEIVE_CHAIN:
+            return self._index + 1
+        if chain == CHANGE_CHAIN:
+            return self._change_index + 1
+        raise ValueError("Ungültige chain")
 
-    def increment_index(self) -> None:
-        self._index += 1
+    def increment_index(self, chain: int = RECEIVE_CHAIN) -> None:
+        """Zähler der Chain um eins erhöhen (nach erfolgreichem Speichern einer neuen Adresse)."""
+        if chain == RECEIVE_CHAIN:
+            self._index += 1
+        elif chain == CHANGE_CHAIN:
+            self._change_index += 1
+        else:
+            raise ValueError("Ungültige chain")
 
     def total_balance(self) -> Amount:
         with self._lock_address_change:
@@ -75,7 +92,12 @@ class Wallet:
             return self._addresses
 
     def get_index(self) -> int:
+        """Zuletzt vergebener Index der Empfangs-Chain (chain 0)."""
         return self._index
+
+    def get_change_index(self) -> int:
+        """Zuletzt vergebener Index der Wechselgeld-Chain (chain 1), -1 wenn noch keine vergeben."""
+        return self._change_index
 
     ###################################
     # Setter

@@ -210,6 +210,7 @@ def test_saving_and_loading(create_database):
                     assert i._xpub == j._xpub
                     assert i._prkey == j._prkey
                     assert i._index == j._index
+                    assert i._change_index == j._change_index
 
         for lw, wa in zip([lw1, lw2], [w1, w2], strict=True):
             db.load_addresses_transactions(lw)
@@ -299,3 +300,144 @@ def test_missing_migrations_dir_fails_loudly(tmp_path: Path, monkeypatch: pytest
     monkeypatch.setattr("wallet.infrastructure.database.MIGRATIONS_DIR", tmp_path / "gibt_es_nicht")
     with pytest.raises(RuntimeError, match="Migrationsverzeichnis fehlt"):
         apply_migrations(sqlite3.connect(":memory:"))
+
+
+def _saved_wallet(db: Database) -> tuple[User, Wallet]:
+    """Legt User mit genau einer Wallet in der DB an und gibt beide zurück."""
+    user = User("test", "cced28c6dc3f99c2396a5eaad732bf6b28142335892b1cd0e6af6cdb53f5ccfa", "abcdefghijklmnop")
+    wallet = Wallet(
+        "Wallet 1",
+        Network.TESTNET,
+        "024a04740cd7a449c8aec3c8f44ae9919451774c56ee53e3573b742dfd2deb5b6d",
+        "cQky5U1euiNUcdjTrtFNzrnvSU8dVLikAYx4UhzCTdhx2VemVGFK",
+    )
+    user.add_wallet(wallet)
+    db.save_user(user)
+    assert wallet.get_id() is not None
+    return user, wallet
+
+
+def _new_address(refund: bool) -> Address:
+    return Address(
+        "tb1qfc26xzrm4s6grnsmdawk9efwe2j7f96za39h75",
+        Amount(0),
+        datetime.now().astimezone(),
+        "cQF9SNKk8RANH6tgJGsddDoy9DC5h4qUwh9wmo5NSjJbQu8H6ZMZ",
+        refund,
+    )
+
+
+# T0013: save_new_address zählt den Index der Chain in SQL atomar hoch und speichert die Adresse
+def test_save_new_address_counts_chain_index(create_database) -> None:
+    db = create_database
+    _user, wallet = _saved_wallet(db)
+
+    a1 = _new_address(False)
+    db.save_new_address(wallet, a1, 0)
+    wallet.increment_index(0)
+    a2 = _new_address(False)
+    db.save_new_address(wallet, a2, 0)
+    wallet.increment_index(0)
+    a3 = _new_address(True)
+    db.save_new_address(wallet, a3, 1)
+    wallet.increment_index(1)
+
+    # Jede Adresse hat eine eigene id bekommen
+    ids = {a1.get_id(), a2.get_id(), a3.get_id()}
+    assert None not in ids
+    assert len(ids) == 3
+
+    # Zählerstände in der DB: add_num 0 + 2 = 2, add_num_change -1 + 1 = 0
+    row = db._conn.execute("SELECT add_num, add_num_change FROM Wallet WHERE id = ?", (wallet.get_id(),)).fetchone()
+    assert row == (2, 0)
+
+    # Adressen liegen mit korrektem refund_address-Flag in der DB
+    rows = db._conn.execute("SELECT refund_address FROM Address WHERE wallet = ? ORDER BY id", (wallet.get_id(),)).fetchall()
+    assert [r[0] for r in rows] == [0, 0, 1]
+
+    # Reload liefert dieselben Zählerstände wie die Domain-Objekte
+    luser = db.get_user("test")
+    assert luser is not None
+    db.load_wallets(luser)
+    lwallet = luser.get_wallet("Wallet 1")
+    assert lwallet is not None
+    assert lwallet.get_index() == wallet.get_index() == 2
+    assert lwallet.get_change_index() == wallet.get_change_index() == 0
+
+
+# Schlägt der Adresse-INSERT fehl, wird auch das Index-UPDATE zurückgerollt (atomare Transaktion)
+def test_save_new_address_rolls_back_on_error(create_database) -> None:
+    db = create_database
+    _user, wallet = _saved_wallet(db)
+    db._conn.execute("CREATE TRIGGER fail_insert BEFORE INSERT ON Address BEGIN SELECT RAISE(ABORT, 'forced'); END")
+    db._conn.commit()
+
+    address = _new_address(False)
+    with pytest.raises(sqlite3.IntegrityError):
+        db.save_new_address(wallet, address, 0)
+
+    row = db._conn.execute("SELECT add_num FROM Wallet WHERE id = ?", (wallet.get_id(),)).fetchone()
+    assert row == (0,)  # Index nicht hochgezählt
+    count = db._conn.execute("SELECT COUNT(*) FROM Address WHERE wallet = ?", (wallet.get_id(),)).fetchone()
+    assert count == (0,)  # keine Adresse gespeichert
+    assert address.get_id() is None
+
+
+# Ungültige Chain und noch nicht gespeicherte Wallets werden abgelehnt, ohne DB-Spuren
+def test_save_new_address_rejects_invalid_input(create_database) -> None:
+    db = create_database
+    _user, wallet = _saved_wallet(db)
+
+    with pytest.raises(ValueError, match="Ungültige chain"):
+        db.save_new_address(wallet, _new_address(False), 2)
+
+    unsaved = Wallet("Wallet 2", Network.TESTNET, "xpub", "prkey")
+    with pytest.raises(ValueError, match="noch nicht gespeichert"):
+        db.save_new_address(unsaved, _new_address(False), 0)
+
+    count = db._conn.execute("SELECT COUNT(*) FROM Address").fetchone()
+    assert count == (0,)
+
+
+# T0013/Migration V14: Eine Alt-DB auf Stand V13 mit vorhandener Wallet wird beim
+# Öffnen migriert; Bestandsdaten und add_num bleiben erhalten, add_num_change startet bei -1.
+def test_migration_v14_upgrades_existing_database(tmp_path: Path) -> None:
+    crys = CryptoService()
+    crys.set_masterkey("Ich bin dumm", crys.generate_salt())
+    key = crys.derive_encryption_key()
+    db_path = str(tmp_path / "alt.db")
+
+    # Alt-DB simulieren: nur Migrationen bis V13 anwenden
+    conn = sqlite3.connect(db_path)
+    for file in sorted(MIGRATIONS_DIR.glob("V*__*.sql"), key=lambda f: int(f.name.split("__")[0][1:])):
+        if int(file.name.split("__")[0][1:]) <= 13:
+            conn.executescript(file.read_text(encoding="utf-8"))
+    conn.execute("PRAGMA user_version = 13")
+    conn.execute("INSERT INTO User (username, password_hash, salt) VALUES ('alice', 'hash', 'salt')")
+    conn.execute(
+        "INSERT INTO Wallet (name, network, prkey, xpub, add_num, user) VALUES (?, ?, ?, ?, ?, 1)",
+        (
+            crys.encrypt(b"Alt", key),
+            Network.TESTNET.value,
+            crys.encrypt(b"tprv-alt", key),
+            crys.encrypt(b"tpub-alt", key),
+            5,
+        ),
+    )
+    conn.commit()
+    conn.close()
+
+    # Öffnen mit aktuellem Code zieht V14 nach
+    db = Database(db_path, crys)
+    assert db._conn.execute("PRAGMA user_version").fetchone()[0] == 14
+    row = db._conn.execute("SELECT add_num, add_num_change FROM Wallet").fetchone()
+    assert row == (5, -1)
+
+    luser = db.get_user("alice")
+    assert luser is not None
+    db.load_wallets(luser)
+    lwallet = luser.get_wallet("Alt")
+    assert lwallet is not None
+    assert lwallet.get_index() == 5
+    assert lwallet.get_change_index() == -1
+    del db

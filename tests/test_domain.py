@@ -244,3 +244,39 @@ def test_address_add_transaction(create_address, create_transaction) -> None:
 
     address.add_transaction(create_transaction)
     assert address.get_transactions() == [create_transaction]
+
+
+# Getrennte Zähler je Chain (T0013): Empfang (chain 0) und Wechselgeld (chain 1) zählen unabhängig.
+# Frisch angelegte Wallet: Empfangs-Index 0 ist durch create_wallet vergeben, Wechselgeld noch nicht (-1).
+def test_wallet_index_per_chain(create_wallet) -> None:
+    wallet = create_wallet
+
+    assert wallet.next_index(0) == 1
+    assert wallet.next_index(1) == 0
+    assert wallet.get_index() == 0
+    assert wallet.get_change_index() == -1
+
+    wallet.increment_index(1)
+    assert wallet.next_index(1) == 1
+    assert wallet.get_change_index() == 0
+    # Empfangs-Zähler bleibt unverändert
+    assert wallet.next_index(0) == 1
+    assert wallet.get_index() == 0
+
+    wallet.increment_index(0)
+    assert wallet.get_index() == 1
+    assert wallet.get_change_index() == 0
+
+
+# Ungültige Chains werden abgelehnt, ohne dass ein Zähler sich verändert
+@pytest.mark.parametrize("chain", [-1, 2, 99])
+def test_wallet_index_rejects_invalid_chain(create_wallet, chain: int) -> None:
+    wallet = create_wallet
+
+    with pytest.raises(ValueError, match="Ungültige chain"):
+        wallet.next_index(chain)
+    with pytest.raises(ValueError, match="Ungültige chain"):
+        wallet.increment_index(chain)
+
+    assert wallet.get_index() == 0
+    assert wallet.get_change_index() == -1

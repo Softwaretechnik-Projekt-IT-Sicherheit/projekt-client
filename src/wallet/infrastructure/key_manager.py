@@ -6,6 +6,7 @@ from bitcoinlib.keys import BKeyError, HDKey, Key
 from bitcoinlib.mnemonic import Mnemonic
 
 from wallet.domain import Network, Transaction, Wallet
+from wallet.domain.enums import CHANGE_CHAIN, RECEIVE_CHAIN
 
 ENTROPY_FRACTION = 32 / 33  # 32/33 Parts Entropy, 1/33 Parts checksum
 
@@ -14,8 +15,6 @@ BIP84_PURPOSE = 84
 ACCOUNT_INDEX = 0
 COIN_TYPE_MAINNET = 0
 COIN_TYPE_TESTNET = 1
-RECEIVE_CHAIN = 0  # chain 0 = Empfangsadressen
-CHANGE_CHAIN = 1  # chain 1 = Wechselgeldadressen
 MAX_NORMAL_INDEX = 2**31 - 1  # obere Grenze nicht-gehärteter Indizes
 
 
