@@ -22,17 +22,39 @@ LOCKOUT_SECONDS = 30.0
 
 
 class AuthService:
+    """Klasse für die Nutzerauthentifikation."""
+
     def __init__(
         self,
         db: Database,
         crypto: CryptoService,
         clock: Callable[[], float] = time.time,
     ) -> None:
+        """Erzeugt eine Authentifikationsobjekt.
+
+        Args:
+            db: Datenbankverbindung als Databaseobjekt
+            crypto: Ver- und Entschlüsselungsservice als CryptoService
+            clock: Zeit besonders fürs Debugging benötigt
+        """
         self._db: Database = db
         self._crypto: CryptoService = crypto
         self._clock: Callable[[], float] = clock
 
     def register(self, username: str, password: str) -> User:
+        """Legt einen neuen Nutzer an.
+
+        Args:
+            username: Nutzernamen als String
+            password: Passwort als String
+
+        Returns:
+            Userobjekt als Repräsentation des Nutzers
+
+        Raises:
+            PasswordTooShort: Wenn Passwort zu kurz
+            UsernameTakenError: Wenn Nutzername bereitz vergeben
+        """
         username = self._normalize(username)
         if len(password) < MIN_PASSWORD_LENGTH:
             raise PasswordTooShortError(MIN_PASSWORD_LENGTH)
@@ -54,6 +76,20 @@ class AuthService:
         return user
 
     def login(self, username: str, password: str) -> Session:
+        """Anmelden eines Nutzers.
+
+        Args:
+            username: Nutzername als String
+            password: Passwort als String
+
+        Returns:
+            Sessionobjekt, das alle wichtigen Informationen enthält
+
+        Raises:
+            AccountLockedError: Wenn zu oft fehlerhaft angemeldet
+            InvalidCredentialsError: Wenn falsche anmelde Daten angegeben
+            BaseException: Wenn Fehler beim erzeugen des Masterkeys auftritt
+        """
         username = self._normalize(username)
 
         remaining = self._backoff(username)
@@ -81,12 +117,25 @@ class AuthService:
         return Session(user, self._crypto.derive_encryption_key(), self._crypto)
 
     def _backoff(self, username: str) -> float:
+        """Berechnet wie lange ein Nutzer sich nicht einloggen kann.
+
+        Args:
+            username: Nutzername als String
+
+        Returns:
+            Wartezeit als float
+        """
         _, locked_until = self._db.get_login_attempts(username)
         if locked_until is None:
             return 0.0
         return max(0.0, locked_until - self._clock())
 
     def _record_failure(self, username: str) -> None:
+        """Speichert die Anzahl der Fehler beim Anmelden und setzt Wartezeit.
+
+        Args:
+            username: Nutzername als String
+        """
         attempts, _ = self._db.get_login_attempts(username)
         attempts += 1
         if attempts >= MAX_FAILED_ATTEMPTS:
@@ -96,6 +145,17 @@ class AuthService:
 
     @staticmethod
     def _normalize(username: str) -> str:
+        """Entfernt leerzeichen vom Anfang und Ende des Nutzernamens.
+
+        Args:
+            username: Nutzername als String
+
+        Returns:
+            Nutzernamen als String ohne Leerzeichen am Anfang und Ende
+
+        Raises:
+            InvalidUsernameError: Wenn Nutzernamen nach entfernen der Leerzeichen leer ist
+        """
         username = username.strip()
         if not username:
             raise InvalidUsernameError()

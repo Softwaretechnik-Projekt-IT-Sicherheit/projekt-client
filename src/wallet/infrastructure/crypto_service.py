@@ -51,18 +51,28 @@ class CryptoService:
     """
 
     def __init__(self) -> None:
+        """Erzeugt neues Objekt zum Ver- und Entschlüsseln"""
         # Privater Masterkey: als bytearray, damit er gezielt überschrieben werden kann
         self._masterkey: bytearray | None = None
 
     @property
     def masterkey(self) -> bytes | None:
-        """Getter für den Masterkey – gibt eine Kopie zurück (kein direktes bytearray)."""
+        """Getter für den Masterkey – gibt eine Kopie zurück (kein direktes bytearray).
+
+        Returns:
+            Masterkey als Bytearray
+        """
         if self._masterkey is None:
             return None
         return bytes(self._masterkey)
 
     def set_masterkey(self, password: str, salt: bytes) -> None:
-        """Leitet den Masterkey ab und speichert ihn intern"""
+        """Leitet den Masterkey ab und speichert ihn intern
+
+        Args:
+            password: Passwort als String
+            salt: Salt als Bytearray
+        """
         key = self.derive_key(password, salt)
         self._masterkey = bytearray(key)
 
@@ -74,24 +84,56 @@ class CryptoService:
             self._masterkey = None
 
     def generate_salt(self) -> bytes:
-        """Erzeugt ein neues 16-Byte-Salt aus `os.urandom`."""
+        """Erzeugt ein neues 16-Byte-Salt aus `os.urandom`.
+
+        Returns:
+            Neues Salt als Bytearray
+        """
         return os.urandom(SALT_LENGTH)
 
     def derive_key(self, password: str, salt: bytes) -> bytes:
-        """Leitet mit scrypt einen 32-Byte-Masterkey aus Passwort + Salt ab."""
+        """Leitet mit scrypt einen 32-Byte-Masterkey aus Passwort + Salt ab.
+
+        Args:
+            password: Passwort als String
+            salt: Salt als Bytearray
+
+        Returns
+            Masterkey als Bytearray
+
+        Raises:
+            ValueError: Wenn Salt falsche Länge hat
+        """
         if len(salt) != SALT_LENGTH:
             raise ValueError(f"Salt muss genau {SALT_LENGTH} Byte lang sein")
         kdf = Scrypt(salt=salt, length=KEY_LENGTH, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P)
         return kdf.derive(password.encode("utf-8"))
 
     def derive_password_hash(self) -> bytes:
+        """Leitet Passworthash ab.
+
+        Returns:
+            Passworthash als Bytearray
+        """
         return self._hkdf(self._require_masterkey(), HKDF_INFO_PASSWORD_HASH)
 
     def derive_encryption_key(self) -> bytes:
+        """Leitet Verschlüsselungschlüssel ab.
+
+        Returns:
+            Verschlüsselungsschlüssel als Bytearray
+        """
         return self._hkdf(self._require_masterkey(), HKDF_INFO_ENCRYPTION_KEY)
 
     def _require_masterkey(self) -> bytes:
-        """Gibt den gespeicherten Masterkey zurück oder wirft ValueError."""
+        """Gibt den gespeicherten Masterkey zurück oder wirft ValueError.
+
+        Returns:
+            Masterkey als Bytearray
+
+        Raises:
+            ValueError: Wenn Masterkey noch nicht erzeugt
+        """
         if self._masterkey is None:
             raise ValueError("Masterkey nicht gesetzt – zuerst set_masterkey() aufrufen")
         return bytes(self._masterkey)
@@ -99,7 +141,12 @@ class CryptoService:
     def encrypt(self, data: bytes, key: bytes) -> bytes:
         """Verschlüsselt mit AES-256-GCM; die zufällige 12-Byte-Nonce steht vor dem Ciphertext.
 
-        Rückgabe: Nonce (12 Byte) + Ciphertext + GCM-Tag (16 Byte).
+        Args:
+            data: Zu verschlüsselnde Daten als Bytearray
+            key: Schlüssel als Bytearray
+
+        Returns:
+            Nonce (12 Byte) + Ciphertext + GCM-Tag (16 Byte).
         """
         self._check_key(key)
         nonce = os.urandom(NONCE_LENGTH)
@@ -109,9 +156,16 @@ class CryptoService:
     def decrypt(self, data: bytes, key: bytes) -> bytes:
         """Entschlüsselt `Nonce + Ciphertext + Tag` mit AES-256-GCM.
 
-        Wirft `cryptography.exceptions.InvalidTag` bei manipuliertem Ciphertext oder
-        falschem Schlüssel (dabei wird kein Klartext zurückgegeben) und `ValueError`,
-        wenn die Daten kürzer als Nonce + Tag sind.
+        Args:
+            data: Verschlüsselte Daten als Bytearray
+            key: Schlüssel als Bytearray
+
+        Retruns:
+            Entschlüsselte Daten als Bytearray
+
+        Raises:
+            InvalidTag: bei manipuliertem Ciphertext oder falschem Schlüssel (dabei wird kein Klartext zurückgegeben)
+            ValueError: wenn die Daten kürzer als Nonce + Tag sind.
         """
         self._check_key(key)
         if len(data) < NONCE_LENGTH + TAG_LENGTH:
@@ -123,6 +177,13 @@ class CryptoService:
         """
         Leitet den Masterkey temporär ab, berechnet den Passwort-Hash.
         Der Masterkey wird anschließend sicher gelöscht.
+
+        Args:
+            password: Passwort des Nutzers als String
+            user: Nutzer als Userobjekt
+
+        Returns:
+            Ist Passwort korrekt als Bool
         """
         try:
             self.set_masterkey(password, user.get_salt())
@@ -133,10 +194,26 @@ class CryptoService:
 
     @staticmethod
     def _hkdf(master_key: bytes, info: bytes) -> bytes:
+        """Leitet Schlüssel ab
+
+        Args:
+            master_key: Masterkey als Bytearray
+            info: Weitere Informationen zum Algorithmus als Bytearray
+        Retruns:
+            Schlüssel als Bytearray
+        """
         hkdf = HKDF(algorithm=hashes.SHA256(), length=KEY_LENGTH, salt=None, info=info)
         return hkdf.derive(master_key)
 
     @staticmethod
     def _check_key(key: bytes) -> None:
+        """Überprüft Schlüssel
+
+        Args:
+            key: Schlüssel als Bytearray
+
+        Raises:
+            ValueError: Wenn Schlüssel falsche länge hat
+        """
         if len(key) != KEY_LENGTH:
             raise ValueError(f"Schlüssel muss genau {KEY_LENGTH} Byte lang sein")

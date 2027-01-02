@@ -13,6 +13,8 @@ MAX_SATS = MAX_BTC * COIN_IN_SATS
 
 @dataclass(frozen=True)
 class Amount:
+    """Datenklasse für Bitcoinbeträge"""
+
     sats: int
     _lock: Lock = field(
         default_factory=Lock,
@@ -22,6 +24,12 @@ class Amount:
     )
 
     def __post_init__(self) -> None:
+        """Stellt sicher, dass nach dem erzeugen eines Objekts ein möglicher Bitcoinbetrag enthalten ist
+
+        Raises:
+            InvalidAmountError: Wenn Satoshi-Betrag keine ganze Zahl ist, oder zu hoch ist
+            NegativeAmountError: Wenn Satoshi-Betrag negativ ist
+        """
         # ist Übergabe wirklich int(bool erbt von int)?
         if not isinstance(self.sats, int) or isinstance(self.sats, bool):
             raise InvalidAmountError("Satoshi-Betrag muss eine ganze Zahl sein.")
@@ -37,6 +45,15 @@ class Amount:
         """
         Erzeugt ein Amount-Objekt aus einem String wie bspw. '1.5' oder '0,0002'.
         Wandelt den Wert exakt in Satoshi um (deswegen ohne floats).
+
+        Args:
+            text: Eingabetext als String
+
+        Returns:
+            Amountobjekt mit gegeben Bitcoinbetrag
+
+        Raises:
+            InvalidAmountError: Wenn ein ungültiger Text übergeben wird
         """
         if not isinstance(text, str):
             raise InvalidAmountError(f"Eingabe muss ein String sein, nicht '{type(text).__name__}'.")
@@ -70,18 +87,45 @@ class Amount:
         return cls(sats=int(sats_decimal))
 
     def to_btc(self) -> str:
+        """Liefert den Betrag formatiert als BTC mit exakt 8 Nachkommastellen als String
+
+        Returns:
+            Bitcoinbetrag als String
+        """
         with self._lock:
-            """Liefert den Betrag formatiert als BTC mit exakt 8 Nachkommastellen als String"""
             decimal = Decimal(self.sats) / Decimal(COIN_IN_SATS)
             return f"{decimal:.8f}"
 
     def __add__(self, other: object) -> Amount:
+        """Addiert zwei Amountobjekte.
+
+        Args:
+            other: anderes Objekt
+
+        Returns:
+            Neues Amount Objekt, das die Summe dieses und des übertragenen Objekts enthält
+
+        Raises:
+            TypeError: Wenn übergebenes Objekt nicht vom Type Amount ist
+        """
         with self._lock:
             if not isinstance(other, Amount):
                 raise TypeError
             return Amount(self.sats + other.sats)
 
     def __sub__(self, other: object) -> Amount:
+        """Subtrahiert dieses Amountobjekt vom übergebenen Amountobjekt
+
+        Args:
+            other: anderes Objekt
+
+        Returns:
+            Neues Amount Objekt, das die Differnez zwischen diesem und dem übergebenen Objekt enthält
+
+        Raise:
+            TypeError: Wenn übergebenes Objekt nicht vom Type Amount
+            NegativeAmountError: Wenn der übergebene Bitcoinbetrag größer als der eigene ist
+        """
         with self._lock:
             if not isinstance(other, Amount):
                 raise TypeError
