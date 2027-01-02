@@ -14,6 +14,7 @@ MAX_SATS = MAX_BTC * COIN_IN_SATS
 @dataclass(frozen=True)
 class Amount:
     """Datenklasse für Bitcoinbeträge"""
+
     sats: int
     _lock: Lock = field(
         default_factory=Lock,
@@ -47,7 +48,7 @@ class Amount:
 
         Args:
             text: Eingabetext als String
-        
+
         Returns:
             Amountobjekt mit gegeben Bitcoinbetrag
 
@@ -87,7 +88,7 @@ class Amount:
 
     def to_btc(self) -> str:
         """Liefert den Betrag formatiert als BTC mit exakt 8 Nachkommastellen als String
-        
+
         Returns:
             Bitcoinbetrag als String
         """
@@ -100,7 +101,7 @@ class Amount:
 
         Args:
             other: anderes Objekt
-        
+
         Returns:
             Neues Amount Objekt, das die Summe dieses und des übertragenen Objekts enthält
 

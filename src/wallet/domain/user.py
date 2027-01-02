@@ -8,6 +8,7 @@ from wallet.domain.wallet import Wallet
 @dataclass
 class User:
     """Datenklasse zur Repräsentation von Nutzern"""
+
     _id: int | None
     _username: str
     _password_hash: bytes

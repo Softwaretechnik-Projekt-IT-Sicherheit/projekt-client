@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 @dataclass
 class Transaction:
     """Datenklasse zur Repräsentation von Transaktionen"""
+
     _id: int | None = None
     _txid: str | None = None
     _to_address: list[str] = field(default_factory=list)
@@ -107,7 +108,8 @@ class Transaction:
         return self._from_address
 
     def get_amount(self) -> list[Amount]:
-        """Getter für Zielbeträge der Transaktion. Der Betrag an n-ter Stelle dieser Liste geht an die Adresse an n-ter Position in der Liste von Zieladressen.
+        """Getter für Zielbeträge der Transaktion.
+        Der Betrag an n-ter Stelle dieser Liste geht an die Adresse an n-ter Position in der Liste von Zieladressen.
 
         Returns:
             Liste der Zielbeträge als Liste von Amountobjekten
@@ -115,7 +117,8 @@ class Transaction:
         return self._amount
 
     def get_from_amount(self) -> list[Amount]:
-        """Getter für Eingangsbeträge der Transaktion. Der Betrag an n-ter Stelle dieser Liste stammt von der Adresse an n-ter Position in der Liste der Eingangsadressen.
+        """Getter für Eingangsbeträge der Transaktion.
+        Der Betrag an n-ter Stelle dieser Liste stammt von der Adresse an n-ter Position in der Liste der Eingangsadressen.
 
         Returns:
             Liste der Eingangsbeträge als Liste von Amountobjekten

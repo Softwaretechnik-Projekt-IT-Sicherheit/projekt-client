@@ -65,8 +65,15 @@ def apply_migrations(conn: sqlite3.Connection) -> None:
 
 
 class Database:
+    """Bildet Schnittstelle zwischen Programm und lokaler Datenbank"""
+
     def __init__(self, path: str, crypto: CryptoService) -> None:
-        """Öffnet (bzw. legt an) die SQLite-DB unter `path` und migriert sie auf den aktuellen Schema-Stand."""
+        """Öffnet (bzw. legt an) die SQLite-DB unter `path` und migriert sie auf den aktuellen Schema-Stand.
+
+        Args:
+            path: Position der Datenbank im Filesystem als String
+            crypto: Ver- und Entschlüsselungsservice als CryptoService
+        """
         self._path: str = path
         self._conn: sqlite3.Connection = sqlite3.connect(self._path)
         apply_migrations(self._conn)
@@ -74,6 +81,7 @@ class Database:
 
     # Close Database Connection
     def __del__(self) -> None:
+        """Schließt Datenbankverbindung"""
         if self._conn is not None:
             self._conn.close()
 
@@ -83,6 +91,14 @@ class Database:
 
     # Request User by name (needed for prove of Hash, because Hash Needs Salt)
     def get_user(self, name: str) -> User | None:
+        """Sucht in Datenbank nach passendem Nutzer und liefert ihn zurück.
+
+        Args:
+            name: Nutzername als String
+
+        Returns:
+            Nutzer als Userobjekt
+        """
         cursor = self._conn.cursor()
 
         # Requesting all Users with given name
@@ -104,6 +120,15 @@ class Database:
 
     # Failed attempts and lock time for a username; (0, None) if nothing is stored
     def get_login_attempts(self, username: str) -> tuple[int, float | None]:
+        """Liefert Anzahl der Loginversuche und die Wartezeit für den User bis zum nächsten Login zurück.
+
+        Args:
+            username: Nutzername als String
+
+        Returns:
+            Anzahl der Loginversuche als int
+            Wartezeit bis zum nächsten Login als float
+        """
         cursor = self._conn.cursor()
         cursor.execute(
             "SELECT failed_attempts, locked_until FROM Login_Attempts WHERE username = ?",
@@ -117,6 +142,13 @@ class Database:
 
     # Insert or update failed attempts and lock time for a username
     def save_login_attempts(self, username: str, failed_attempts: int, locked_until: float | None) -> None:
+        """Speichert einen fehlgeschlagenen Loginversuch.
+
+        Args:
+            username: Nutzername als String
+            faild_attempts: Anzahl der Fehlgeschlagen Loginversuche als int
+            locked_until: Zeitpunkt bis zu welchen kein Login möglich ist als float
+        """
         cursor = self._conn.cursor()
         cursor.execute(
             """INSERT INTO Login_Attempts (username, failed_attempts, locked_until)
@@ -129,6 +161,11 @@ class Database:
 
     # Remove stored attempts (after successful login)
     def reset_login_attempts(self, username: str) -> None:
+        """Setzt Loginversuche für Nutzer zurück.
+
+        Args:
+            username: Nutzername als String
+        """
         cursor = self._conn.cursor()
         cursor.execute("DELETE FROM Login_Attempts WHERE username = ?", (username,))
         self._conn.commit()
@@ -136,6 +173,11 @@ class Database:
 
     # Load all Wallets for a user
     def load_wallets(self, user: User) -> None:
+        """Lädt alle Wallets eines Nutzers aus der Datenbank
+
+        Args:
+            user: Nutzer als Userobjekt
+        """
         cursor = self._conn.cursor()
 
         if user.get_id() is None:
@@ -162,6 +204,11 @@ class Database:
 
     # Load all Addresses and Transactions for a Wallet
     def load_addresses_transactions(self, wallet: Wallet) -> None:
+        """Lädt alle Adressen und Transaktionen aus der Datenbank für ein Wallet
+
+        Args:
+            wallet: Wallet als Walletobjekt
+        """
         cursor = self._conn.cursor()
         id_to_address: dict[int, Address] = dict()  # Used for connecting Transactions with Address
         id_to_transaction: dict[int, Transaction] = dict()  # Used for adding to_addresses
@@ -239,7 +286,11 @@ class Database:
 
     # Saving all Transactions of an Address
     def save_transaction(self, address: Address) -> None:
+        """Speichert alle Transaktionen einer Adresse.
 
+        Args:
+            address: Adresse als Addressobjekt
+        """
         cursor = self._conn.cursor()
 
         for transaction in address.get_transactions():
@@ -421,7 +472,11 @@ class Database:
 
     # Save all Addresses of Wallet
     def save_addresses(self, wallet: Wallet) -> None:
+        """Speichert alle Adressen eines Wallets und ruft für jede Adresse das Speichern der Transaktionen auf.
 
+        Args:
+            wallet: Wallet als Walletobjekt
+        """
         cursor = self._conn.cursor()
 
         for address in wallet.get_addresses():
@@ -473,7 +528,11 @@ class Database:
 
     # Save alle Wallets of User
     def save_wallet(self, user: User) -> None:
+        """Speichert alle Wallet eines Nutzers und speichert jede Adresse.
 
+        Args:
+            user: Nutzer als Userobjekt
+        """
         cursor = self._conn.cursor()
 
         for wallet in user.get_wallets():
@@ -516,7 +575,11 @@ class Database:
 
     # Save User
     def save_user(self, user: User) -> None:
+        """Speichert einen Nutzer und all seine Wallets
 
+        Args:
+            user: Nutzer als Userobjekt
+        """
         cursor = self._conn.cursor()
 
         # Look if User is new

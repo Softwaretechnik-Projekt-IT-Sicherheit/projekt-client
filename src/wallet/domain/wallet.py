@@ -11,6 +11,7 @@ from wallet.domain.enums import Network
 @dataclass
 class Wallet:
     """Datenklasse zur Repräsentation von Wallets"""
+
     _name: str
     _network: Network
     _xpub: str

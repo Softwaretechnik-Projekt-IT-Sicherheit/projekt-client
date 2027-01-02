@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 @dataclass
 class Address:
     """Datenklasse zur Repräsentation von einzelnen Adressen"""
+
     _id: int | None
     _address: str
     _prkey: str

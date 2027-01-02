@@ -8,6 +8,7 @@ from wallet.domain.amount import Amount
 @dataclass(frozen=True)
 class Utxo:
     """Datenklasse für einen noch nicht ausgegbenen Ausgang einer Transaktion"""
+
     txid: str
     """Transaction Id der Transaktion als String"""
     output_n: int

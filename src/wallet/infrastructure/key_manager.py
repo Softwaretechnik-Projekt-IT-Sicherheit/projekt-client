@@ -20,17 +20,40 @@ MAX_NORMAL_INDEX = 2**31 - 1  # obere Grenze nicht-gehärteter Indizes
 
 
 class KeyManager:
+    """Klasse für Bitcoinspezifische Kryptographie"""
+
     _mnemonic: Mnemonic
 
     def __init__(self, language: str = "english"):
+        """Erzeugt neues Mnemonicobjekt aus der Bitcoinlib mit übergebener Sprache.
+
+        Args:
+            language: Sprache auf der die Mnemonic arbeiten soll als String
+        """
         self._mnemonic = Mnemonic(language=language)
 
     def generate_mnemonic(self, words: int = 12) -> str:
+        """Erzeugt eine neue Mnemonic.
+
+        Args:
+            words: Anzahl der Worte der Mnemonic als int
+
+        Returns:
+            Neue Menemonic als String
+        """
         # Entropy calculation for 128/256 Bit Entropy
         strength = int(words * math.log2(len(self._mnemonic.wordlist())) * ENTROPY_FRACTION)
         return str(self._mnemonic.generate(strength=strength))
 
     def validate_mnemonic(self, mnemonic: str) -> bool:
+        """Validiert eine gebene Mnemonic
+
+        Args:
+            mnemonic: Mnemonic als String
+
+        Returns:
+            Ist Mnemonic valide
+        """
         worte = mnemonic.split()
         if len(worte) not in [12, 24]:  # In case you want to use a Mnemonic from another Wallet
             return False
@@ -43,6 +66,15 @@ class KeyManager:
             return False
 
     def derive_xpub(self, mnemonic: str, network: Network) -> str:
+        """Leitet aus der Mnemonic den öffentlichen Walletschlüssel ab.
+
+        Args:
+            mnemonic: Mnemonic als String
+            network: Netzwerk in dem gearbeitet wird als Network
+
+        Returns:
+            Öffentlichen Schlüssel als String
+        """
         if not self.validate_mnemonic(mnemonic):
             raise ValueError("Ungültige Seed-Phrase: Wortanzahl oder Prüfsumme falsch.")
         seed = self._mnemonic.to_seed(mnemonic)
@@ -53,6 +85,19 @@ class KeyManager:
         return str(account.wif(witness_type="legacy"))
 
     def derive_address(self, xpub: str, chain: int, index: int) -> str:
+        """Leitet aus dem öffentlichen Walletschlüssel eine neu Adresse ab.
+
+        Args:
+            xpub: Öffentlicher Schlüssel des Wallets als String
+            chain: Angabe ob es eine Rückgeld- oder normale Adresse werden soll als int
+            index: Index der Adresse als int
+
+        Returns:
+            Neue Adresse als String
+
+        Raises:
+            ValueError: Wenn chain falsch, xpub falsch oder index zu hoch
+        """
         if chain not in (RECEIVE_CHAIN, CHANGE_CHAIN):
             raise ValueError("Ungültige chain")
         if not isinstance(index, int) or not 0 <= index <= MAX_NORMAL_INDEX:
@@ -68,6 +113,16 @@ class KeyManager:
         """Privater HD-Account-Key m/84'/coin'/0' (xprv… Mainnet, tprv… Testnet, Base58).
 
         Wird verschlüsselt in Wallet.prkey gespeichert.
+
+        Args:
+            mnemonic: Menemonic als String
+            network: Netzwerk als Netzwerk
+
+        Returns:
+            Privaten Walletschlüssel als String
+
+        Raises:
+            ValueError: Wenn Mnemonic falsch
         """
         if not self.validate_mnemonic(mnemonic):
             raise ValueError("Ungültige Seed-Phrase")
@@ -82,6 +137,17 @@ class KeyManager:
         """Privater Schlüssel (WIF) zur Adresse chain/index – für Address.prkey.
 
         Pfad m/84'/coin'/0'/chain/index; chain 0 = Empfang, 1 = Wechselgeld.
+
+        Args:
+            xprv: Privater Walletschlüssel als String
+            chain: Handelt es sich um Rückgeld- oder normale Adresse als int
+            index: Index der Adresse als int
+
+        Returns:
+            Privaten Adressschlüssel als String
+
+        Raises:
+            ValueError: Bei Parameterfehler
         """
         if chain not in (RECEIVE_CHAIN, CHANGE_CHAIN):
             raise ValueError("Ungültige chain")
