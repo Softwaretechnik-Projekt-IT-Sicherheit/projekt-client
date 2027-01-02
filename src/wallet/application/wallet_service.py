@@ -17,6 +17,8 @@ FIRST_ADDRESS_INDEX = 0
 
 
 class WalletService:
+    """Klasse zum Ausführen Wallet aktivitäten"""
+
     def __init__(
         self,
         db: Database,
@@ -24,12 +26,35 @@ class WalletService:
         chain: BlockchainClient,
         validator: TransactionValidator,
     ) -> None:
+        """Erzeugt eine Klasse, die die Interaktion mit Wallets ermöglicht.
+
+        Args:
+            db: Datenbankverbindung als Databaseobjekt
+            keys: Schlüsselmanager als KeyManagerobjekt
+            chain: Blockchainanbindung als BlockchainClient
+            validator: Transaktionsprüfer als TransactionValidator
+        """
         self._db: Database = db
         self._keys: KeyManager = keys
         self._chain: BlockchainClient = chain
         self._validator: TransactionValidator = validator
 
     def create_wallet(self, session: Session, name: str, network: Network, words: int = 12) -> tuple[Wallet, str]:
+        """Erzeugt ein neues Wallet.
+
+        Args:
+            session: Session als Sessionobjekt
+            name: Name des neuen Wallets als String
+            network: Netzwerk in dem Wallet arbeiten soll als Network
+            words: Länge der Mnemonic des Wallets als int
+
+        Returns:
+            Neues Wallet als Walletobjekt
+            Mnemonic des neuen Walets als String
+
+        Raises:
+            ValueError: Netzwerk, Wortzahl oder Name falsch
+        """
 
         if network is not Network.TESTNET:
             raise ValueError("Nur Testnet erlaubt")
@@ -63,6 +88,19 @@ class WalletService:
         return wallet, mnemonic
 
     def restore_wallet(self, session: Session, name: str, mnemonic: str, network: Network) -> Wallet:
+        """Stellt ein Wallet wieder her.
+
+        Args:
+            session: Session als Session,
+            mnemonic: Mnemonic des Wallets als String
+            network: Netzwerk des Wallets als Network
+
+        Returns:
+            Wallet, das durch Mnemonic beschrieben wird, als Walletobjekt
+
+        Raises:
+            ValueError: Wenn Netzwerk, Name, oder Mnemonic falsch
+        """
         if network is not Network.TESTNET:
             raise ValueError("Nur Testnet erlaubt")
 
@@ -98,6 +136,16 @@ class WalletService:
         raise NotImplementedError
 
     def discover_addresses(self, session: Session, wallet: Wallet, gap_limit: int = 20) -> list[Address]:
+        """Sucht nach Adressen durch das durchlaufen des Index bis gap_limit Adressen in Folge ungenutzt.
+
+        Args:
+            session: Session als Sessionobjekt
+            wallet: Wallet für das die Suche stattfindet als Walletobjekt
+            gap_limit: Anzahl der zu durchsuchenden Adressen
+
+        Returns:
+            Liste aller Adressen als Lister von Addressobjekten
+        """
         addresses = list()
         search_chains = {RECEIVE_CHAIN: False, CHANGE_CHAIN: True}
         # Loop until gap_limit times unused address was found
@@ -133,6 +181,14 @@ class WalletService:
 
     # Can be run as Thread
     def update_wallet(self, session: Session, wallet: Wallet, user: User) -> None:
+        """Für ein Update für das Wallet durch, wobei nach neien Transaktionen gesucht wirde.
+        Die Methode ist so gebaut, dass sie parallel zum restlichen Programm laufen kann.
+
+        Args:
+            session: Session als Sessionobjekt
+            wallet: Wallet das aktualisiert werden soll als Walletobjekt
+            user: Nutzer zu dem das Wallet gehört als Userobjekt
+        """
         for address in wallet.get_addresses():
             # Change-Addresses with no money are ignored
             if address.is_refund_address() and address.get_balance().to_btc() == "0.00000000":
